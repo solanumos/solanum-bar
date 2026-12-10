@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+quiet() {
+  dunstctl rules --json | jq -e '.data[0][] | select(.name.data == "do-not-disturb") | .enabled.data' >/dev/null
+}
+
+show() {
+  local count text=BELL class=bell tooltip="No notifications"
+  count="$(dunstctl count history 2>/dev/null)" || return 0
+  if quiet; then
+    text=QUIET
+    class=quiet
+    tooltip="Do not disturb is on"
+  fi
+  if ((count > 0)); then
+    text+=" $count"
+    tooltip+=", $count to read"
+    [[ $class == quiet ]] || tooltip="$count to read"
+  fi
+  jq -cn --arg text "$text" --arg class "$class" --arg tooltip "$tooltip" '{$text, $class, $tooltip}'
+}
+
+pick() {
+  local quiet="Turn on do not disturb" picked
+  ! quiet || quiet="Turn off do not disturb"
+  picked="$(printf '%s\n' "Show the last one" "Clear" "$quiet" | /usr/lib/solanum/pick notifications --lines 3)" || exit 0
+  case "$picked" in
+    "Show the last one") dunstctl history-pop ;;
+    Clear) dunstctl close-all && dunstctl history-clear ;;
+    "$quiet") dunstctl rule do-not-disturb toggle ;;
+  esac
+  pkill -RTMIN+9 -x waybar || true
+}
+
+case "${1:-}" in
+  "") show ;;
+  pick) pick ;;
+  *)
+    echo "usage: notifications [pick]" >&2
+    exit 1
+    ;;
+esac

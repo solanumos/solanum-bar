@@ -126,3 +126,8 @@ menuitem:disabled {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+#custom-notifications.quiet {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
