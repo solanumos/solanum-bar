@@ -106,3 +106,7 @@ menuitem:disabled {
 #bluetooth.disabled {
   color: {{ fg-2 }};
 }
+
+#pulseaudio.muted {
+  color: {{ fg-2 }};
+}

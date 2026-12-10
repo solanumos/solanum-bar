@@ -91,5 +91,19 @@
     "tooltip-format-connected": "{device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}",
     "on-click": "blueman-manager"
+  },
+  "pulseaudio": {
+    "format": "VOL {volume}",
+    "format-muted": "VOL MUTE",
+    "scroll-step": 5,
+    "max-volume": 100,
+    "tooltip-format": "{desc}",
+    "on-click": "pavucontrol",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+  "backlight": {
+    "format": "LIGHT {percent}",
+    "scroll-step": 5,
+    "tooltip": false
   }
 }
