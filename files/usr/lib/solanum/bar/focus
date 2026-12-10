@@ -59,7 +59,7 @@ show() {
   tooltip="A break"
   [[ $phase == break ]] || tooltip="Notifications are held"
   jq -cn --arg text "$(printf '%s %d:%02d' "${phase^^}" $((left / 60)) $((left % 60)))" \
-    --arg class "$phase" --arg tooltip "$tooltip" '{$text, $class, $tooltip}'
+    --arg class "$phase" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
 }
 
 pick() {

@@ -17,9 +17,9 @@ show() {
   [[ -n $list ]] || return 0
   names="$(awk -F '\t' '$1 == "on" { print $2 }' <<<"$list" | paste -sd , | sed 's/,/, /g')"
   if [[ -n $names ]]; then
-    jq -cn --arg tooltip "Connected to $names" '{text: "■ VPN", class: "on", $tooltip}'
+    jq -cn --arg tooltip "Connected to $names" '{text: "■ VPN", alt: "■\nVPN", class: "on", $tooltip}'
   else
-    jq -cn '{text: "□ VPN", class: "off", tooltip: "Not connected"}'
+    jq -cn '{text: "□ VPN", alt: "□\nVPN", class: "off", tooltip: "Not connected"}'
   fi
 }
 

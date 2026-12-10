@@ -136,3 +136,13 @@ menuitem:disabled {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+window#waybar.left .modules-left > widget > *,
+window#waybar.left .modules-center > widget > *,
+window#waybar.left .modules-right > widget > * {
+  padding: 4px;
+}
+
+window#waybar.left #workspaces button {
+  padding: 4px;
+}

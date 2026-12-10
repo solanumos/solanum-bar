@@ -18,7 +18,7 @@ show() {
     tooltip+=", $count to read"
     [[ $class == quiet ]] || tooltip="$count to read"
   fi
-  jq -cn --arg text "$text" --arg class "$class" --arg tooltip "$tooltip" '{$text, $class, $tooltip}'
+  jq -cn --arg text "$text" --arg class "$class" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
 }
 
 pick() {
