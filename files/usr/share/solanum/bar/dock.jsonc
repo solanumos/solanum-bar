@@ -1,0 +1,8 @@
+{
+  "include": ["/usr/share/solanum/bar/modules.jsonc"],
+  "name": "dock",
+  "position": "bottom",
+  "width": 0,
+  "ipc": false,
+  "modules-center": ["wlr/taskbar"]
+}

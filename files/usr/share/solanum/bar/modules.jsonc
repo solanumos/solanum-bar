@@ -192,5 +192,11 @@
     "return-type": "json",
     "interval": 10,
     "on-click": "/usr/lib/solanum/bar/accessibility pick"
+  },
+  "wlr/taskbar": {
+    "format": "{name}",
+    "tooltip-format": "{title}",
+    "on-click": "activate",
+    "on-click-middle": "close"
   }
 }

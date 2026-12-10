@@ -1,0 +1,12 @@
+[Unit]
+Description=The dock, from Waybar
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=%h/.config/solanum/bar/dock.jsonc
+
+[Service]
+ExecStart=/usr/lib/solanum/bar/start dock
+Restart=on-failure
+
+[Install]
+WantedBy=solanum-session.target

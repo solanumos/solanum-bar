@@ -146,3 +146,18 @@ window#waybar.left .modules-right > widget > * {
 window#waybar.left #workspaces button {
   padding: 4px;
 }
+
+#taskbar button {
+  padding: 0 8px;
+  color: {{ fg-2 }};
+  background-color: transparent;
+}
+
+#taskbar button:hover {
+  background-color: {{ dim }};
+}
+
+#taskbar button.active {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
