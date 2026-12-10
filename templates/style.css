@@ -110,3 +110,8 @@ menuitem:disabled {
 #pulseaudio.muted {
   color: {{ fg-2 }};
 }
+
+#battery.critical:not(.charging):not(.plugged) {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}

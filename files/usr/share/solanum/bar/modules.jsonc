@@ -105,5 +105,29 @@
     "format": "LIGHT {percent}",
     "scroll-step": 5,
     "tooltip": false
+  },
+  "battery": {
+    "format": "BAT {capacity}",
+    "format-charging": "CHG {capacity}",
+    "format-plugged": "AC {capacity}",
+    "format-full": "BAT FULL",
+    "format-warning": "▒ BAT {capacity}",
+    "format-critical": "╱╱ BAT {capacity}",
+    "states": {
+      "warning": 30,
+      "critical": 15
+    },
+    "tooltip-format": "{timeTo}",
+    "on-click": "solanum-launcher system"
+  },
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "format-icons": {
+      "default": "BALANCED",
+      "power-saver": "SAVER",
+      "balanced": "BALANCED",
+      "performance": "FAST"
+    },
+    "tooltip-format": "{profile}, from {driver}"
   }
 }
