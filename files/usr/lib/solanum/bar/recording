@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/solanum/recording"
+pgrep -xu "$UID" wf-recorder >/dev/null || exit 0
+file="$(cat "$state" 2>/dev/null)" || file=""
+tooltip="Recording the screen. Click to stop."
+[[ -z $file ]] || tooltip="Recording to ${file/#$HOME/\~}. Click to stop."
+jq -cn --arg tooltip "$tooltip" '{text: "REC", class: "recording", $tooltip}'

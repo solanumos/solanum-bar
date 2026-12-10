@@ -122,6 +122,11 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
+#custom-recording {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
 #custom-focus.focus {
   color: {{ bg }};
   background-color: {{ fg }};

@@ -164,6 +164,14 @@
     "tooltip": false,
     "on-click": "solanum-launcher apps"
   },
+  "custom/recording": {
+    "exec": "/usr/lib/solanum/bar/recording",
+    "exec-if": "command -v solanum-record >/dev/null",
+    "return-type": "json",
+    "interval": 1,
+    "escape": true,
+    "on-click": "solanum-record stop"
+  },
   "custom/focus": {
     "exec": "/usr/lib/solanum/bar/focus",
     "exec-if": "test -e ~/.local/state/solanum/focus",
