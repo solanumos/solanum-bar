@@ -99,3 +99,10 @@ menuitem:disabled {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+#network.disconnected,
+#network.disabled,
+#bluetooth.off,
+#bluetooth.disabled {
+  color: {{ fg-2 }};
+}
