@@ -1,0 +1,7 @@
+[Unit]
+Description=The focus timer, which ends on time with or without the bar
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/solanum/bar/focus run

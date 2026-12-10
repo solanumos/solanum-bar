@@ -5,7 +5,7 @@ state="$HOME/.local/state/solanum/focus"
 chime=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga
 
 usage() {
-  echo "usage: focus [MINUTES|stop|pick]" >&2
+  echo "usage: focus [MINUTES|stop|pick|run]" >&2
   exit 1
 }
 
@@ -27,6 +27,7 @@ save() {
 begin() {
   save focus "$1" "$1"
   hold enable
+  systemctl --user start solanum-focus.service || true
 }
 
 stop() {
@@ -62,6 +63,13 @@ show() {
     --arg class "$phase" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
 }
 
+run() {
+  while [[ -f $state ]]; do
+    "$0" >/dev/null || true
+    sleep 5
+  done
+}
+
 pick() {
   local phase length again picked
   [[ -f $state ]] || exit 0
@@ -79,6 +87,7 @@ case "${1:-}" in
   "") show ;;
   pick) pick ;;
   stop) stop ;;
+  run) run ;;
   *)
     [[ $1 =~ ^[1-9][0-9]{0,2}$ ]] || usage
     begin "$1"
