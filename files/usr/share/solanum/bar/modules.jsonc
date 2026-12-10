@@ -4,6 +4,8 @@
   "height": 32,
   "width": 64,
   "spacing": 0,
+  "ipc": true,
+  "id": "solanum",
   "sway/workspaces": {
     "format": "{icon}{name}",
     "format-icons": {
