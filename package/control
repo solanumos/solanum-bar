@@ -2,6 +2,7 @@ Package: solanum-bar
 Architecture: all
 Maintainer: Ahmadlolbit <ahmadyassin714@gmail.com>
 Depends: solanum-desktop, waybar
+Recommends: power-profiles-daemon
 Section: x11
 Priority: optional
 Homepage: https://github.com/solanumos/solanum-bar
