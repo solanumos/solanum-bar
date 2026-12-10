@@ -161,5 +161,12 @@
     "interval": "once",
     "tooltip": false,
     "on-click": "solanum-launcher apps"
+  },
+  "custom/focus": {
+    "exec": "/usr/lib/solanum/bar/focus",
+    "exec-if": "test -e ~/.local/state/solanum/focus",
+    "return-type": "json",
+    "interval": 1,
+    "on-click": "/usr/lib/solanum/bar/focus pick"
   }
 }

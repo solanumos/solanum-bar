@@ -121,3 +121,8 @@ menuitem:disabled {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+#custom-focus.focus {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
