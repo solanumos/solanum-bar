@@ -40,3 +40,28 @@ tooltip {
 tooltip label {
   color: {{ fg }};
 }
+
+#workspaces {
+  padding: 0;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: {{ fg-2 }};
+  background-color: transparent;
+}
+
+#workspaces button:hover {
+  background-color: {{ dim }};
+}
+
+#workspaces button.visible {
+  color: {{ fg }};
+}
+
+#workspaces button.focused,
+#workspaces button.urgent,
+#mode {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}

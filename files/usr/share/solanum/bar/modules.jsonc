@@ -3,5 +3,20 @@
   "position": "top",
   "height": 32,
   "width": 64,
-  "spacing": 0
+  "spacing": 0,
+  "sway/workspaces": {
+    "format": "{icon}{name}",
+    "format-icons": {
+      "urgent": "╱╱ ",
+      "default": ""
+    }
+  },
+  "sway/mode": {
+    "format": "{}"
+  },
+  "sway/window": {
+    "format": "{title}",
+    "max-length": 60,
+    "tooltip": false
+  }
 }
