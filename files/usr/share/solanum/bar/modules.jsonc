@@ -183,5 +183,12 @@
     "return-type": "json",
     "interval": 10,
     "on-click": "/usr/lib/solanum/bar/vpn pick"
+  },
+  "custom/accessibility": {
+    "exec": "/usr/lib/solanum/bar/accessibility",
+    "exec-if": "false",
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "/usr/lib/solanum/bar/accessibility pick"
   }
 }

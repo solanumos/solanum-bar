@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+larger() {
+  local factor
+  factor="$(gsettings get org.gnome.desktop.interface text-scaling-factor 2>/dev/null)" || return 1
+  [[ $factor != 1.0 ]]
+}
+
+reader() {
+  pgrep -xu "$(id -u)" orca >/dev/null
+}
+
+show() {
+  local on=()
+  ! larger || on+=("larger text")
+  ! reader || on+=("the screen reader")
+  if ((${#on[@]})); then
+    jq -cn --arg tooltip "On: $(printf '%s, ' "${on[@]}" | sed 's/, $//')" '{text: "ACCESS", class: "on", $tooltip}'
+  else
+    jq -cn '{text: "ACCESS", class: "off", tooltip: "Larger text and the screen reader"}'
+  fi
+}
+
+pick() {
+  local rows picked
+  if larger; then rows="Normal text"; else rows="Larger text"; fi
+  if command -v orca >/dev/null; then
+    if reader; then rows+=$'\nStop the screen reader'; else rows+=$'\nStart the screen reader'; fi
+  fi
+  picked="$(/usr/lib/solanum/pick access <<<"$rows")" || exit 0
+  case "$picked" in
+    "Larger text") gsettings set org.gnome.desktop.interface text-scaling-factor 1.25 ;;
+    "Normal text") gsettings reset org.gnome.desktop.interface text-scaling-factor ;;
+    "Start the screen reader") setsid -f orca >/dev/null 2>&1 ;;
+    "Stop the screen reader") pkill -xu "$(id -u)" orca ;;
+  esac
+}
+
+case "${1:-}" in
+  "") show ;;
+  pick) pick ;;
+  *)
+    echo "usage: accessibility [pick]" >&2
+    exit 1
+    ;;
+esac

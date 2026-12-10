@@ -131,3 +131,8 @@ menuitem:disabled {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+#custom-accessibility.on {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
