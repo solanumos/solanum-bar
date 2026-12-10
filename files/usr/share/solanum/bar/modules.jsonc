@@ -154,5 +154,12 @@
     "hide-single-layout": true,
     "tooltip-format": "{long}",
     "on-click": "swaymsg input type:keyboard xkb_switch_layout next"
+  },
+  "custom/search": {
+    "exec": "echo SEARCH",
+    "exec-if": "false",
+    "interval": "once",
+    "tooltip": false,
+    "on-click": "solanum-launcher apps"
   }
 }

@@ -1,7 +1,7 @@
 {
   "include": ["~/.config/solanum/bar/options/*.jsonc", "/usr/share/solanum/bar/modules.jsonc"],
   "width": 0,
-  "modules-left": ["sway/workspaces", "sway/mode", "sway/scratchpad", "sway/window"],
+  "modules-left": ["custom/search", "sway/workspaces", "sway/mode", "sway/scratchpad", "sway/window"],
   "modules-center": ["mpris", "clock"],
   "modules-right": ["privacy", "idle_inhibitor", "tray", "cpu", "memory", "temperature", "network", "bluetooth", "pulseaudio", "backlight", "power-profiles-daemon", "battery", "sway/language"]
 }
