@@ -92,3 +92,10 @@ menuitem:hover {
 menuitem:disabled {
   color: {{ fg-2 }};
 }
+
+#cpu.critical,
+#memory.critical,
+#temperature.critical {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
