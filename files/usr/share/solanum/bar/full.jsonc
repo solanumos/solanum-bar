@@ -1,0 +1,7 @@
+{
+  "include": ["/usr/share/solanum/bar/modules.jsonc"],
+  "width": 0,
+  "modules-left": [],
+  "modules-center": [],
+  "modules-right": []
+}

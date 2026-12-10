@@ -1,0 +1,42 @@
+* {
+  font-family: "{{ display }}";
+  font-size: {{ display-size }}px;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+  text-shadow: none;
+  background-image: none;
+}
+
+window#waybar {
+  background-color: {{ raise }};
+  color: {{ fg }};
+}
+
+window#waybar.top {
+  border-bottom: 1px solid {{ line }};
+}
+
+window#waybar.bottom {
+  border-top: 1px solid {{ line }};
+}
+
+window#waybar.left {
+  border-right: 1px solid {{ line }};
+}
+
+.modules-left > widget > *,
+.modules-center > widget > *,
+.modules-right > widget > * {
+  padding: 0 8px;
+}
+
+tooltip {
+  background-color: {{ raise }};
+  border: 1px solid {{ line }};
+}
+
+tooltip label {
+  color: {{ fg }};
+}

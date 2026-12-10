@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config="$(/usr/lib/solanum/config bar "${1:-config}.jsonc")"
+style="$(/usr/lib/solanum/config bar style.css)"
+exec waybar -c "$config" -s "$style"
