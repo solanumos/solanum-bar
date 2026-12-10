@@ -40,5 +40,9 @@
     "tooltip-format": "{player}: {dynamic}",
     "on-scroll-up": "playerctl previous",
     "on-scroll-down": "playerctl next"
+  },
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8
   }
 }

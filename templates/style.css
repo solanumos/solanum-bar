@@ -69,3 +69,26 @@ tooltip label {
 #mpris.paused {
   color: {{ fg-2 }};
 }
+
+#tray > .needs-attention {
+  background-color: {{ fg }};
+}
+
+menu {
+  background-color: {{ raise }};
+  border: 1px solid {{ line }};
+}
+
+menuitem {
+  padding: 4px 8px;
+  color: {{ fg }};
+}
+
+menuitem:hover {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+menuitem:disabled {
+  color: {{ fg-2 }};
+}
