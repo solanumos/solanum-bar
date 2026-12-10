@@ -3,5 +3,5 @@
   "width": 0,
   "modules-left": ["custom/search", "sway/workspaces", "sway/mode", "sway/scratchpad", "sway/window"],
   "modules-center": ["mpris", "clock", "custom/focus"],
-  "modules-right": ["privacy", "idle_inhibitor", "tray", "cpu", "memory", "temperature", "network", "bluetooth", "pulseaudio", "backlight", "power-profiles-daemon", "battery", "sway/language", "custom/notifications"]
+  "modules-right": ["privacy", "idle_inhibitor", "tray", "cpu", "memory", "temperature", "network", "custom/vpn", "bluetooth", "pulseaudio", "backlight", "power-profiles-daemon", "battery", "sway/language", "custom/notifications"]
 }

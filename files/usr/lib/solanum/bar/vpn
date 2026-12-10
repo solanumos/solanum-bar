@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+vpns() {
+  nmcli -t -f TYPE,ACTIVE,NAME connection show 2>/dev/null | awk -F : '
+    $1 == "vpn" || $1 == "wireguard" {
+      state = $2 == "yes" ? "on" : "off"
+      sub(/^[^:]*:[^:]*:/, "")
+      gsub(/\\:/, ":")
+      print state "\t" $0
+    }'
+}
+
+show() {
+  local list names
+  list="$(vpns)"
+  [[ -n $list ]] || return 0
+  names="$(awk -F '\t' '$1 == "on" { print $2 }' <<<"$list" | paste -sd , | sed 's/,/, /g')"
+  if [[ -n $names ]]; then
+    jq -cn --arg tooltip "Connected to $names" '{text: "■ VPN", class: "on", $tooltip}'
+  else
+    jq -cn '{text: "□ VPN", class: "off", tooltip: "Not connected"}'
+  fi
+}
+
+pick() {
+  local picked name
+  picked="$(vpns | awk -F '\t' '{ print ($1 == "on" ? "Disconnect " : "Connect ") $2 }' | /usr/lib/solanum/pick vpn)" || exit 0
+  case "$picked" in
+    "Disconnect "*) nmcli connection down id "${picked#Disconnect }" >/dev/null ;;
+    "Connect "*)
+      name="${picked#Connect }"
+      nmcli connection up id "$name" >/dev/null 2>&1 || notify-send -a VPN "VPN" "$name didn't connect."
+      ;;
+  esac
+}
+
+case "${1:-}" in
+  "") show ;;
+  pick) pick ;;
+  *)
+    echo "usage: vpn [pick]" >&2
+    exit 1
+    ;;
+esac

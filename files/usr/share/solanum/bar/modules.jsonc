@@ -176,5 +176,12 @@
     "interval": 5,
     "signal": 9,
     "on-click": "/usr/lib/solanum/bar/notifications pick"
+  },
+  "custom/vpn": {
+    "exec": "/usr/lib/solanum/bar/vpn",
+    "exec-if": "command -v nmcli >/dev/null",
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "/usr/lib/solanum/bar/vpn pick"
   }
 }
