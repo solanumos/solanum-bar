@@ -1,5 +1,5 @@
 {
-  "include": ["/usr/share/solanum/bar/modules.jsonc"],
+  "include": ["~/.config/solanum/bar/options/*.jsonc", "/usr/share/solanum/bar/modules.jsonc"],
   "width": 0,
   "modules-left": ["sway/workspaces", "sway/mode", "sway/scratchpad", "sway/window"],
   "modules-center": ["mpris", "clock"],
