@@ -115,3 +115,9 @@ menuitem:disabled {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+#privacy,
+#idle_inhibitor.activated {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}

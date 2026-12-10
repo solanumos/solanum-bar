@@ -129,5 +129,30 @@
       "performance": "FAST"
     },
     "tooltip-format": "{profile}, from {driver}"
+  },
+  "privacy": {
+    "icon-size": 12,
+    "icon-spacing": 8
+  },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "■ AWAKE",
+      "deactivated": "□ AWAKE"
+    },
+    "tooltip-format-activated": "Staying awake until you click again",
+    "tooltip-format-deactivated": "Click to stay awake"
+  },
+  "sway/scratchpad": {
+    "format": "HIDDEN {count}",
+    "show-empty": false,
+    "tooltip-format": "{app}: {title}",
+    "on-click": "solanum-overview"
+  },
+  "sway/language": {
+    "format": "{short}",
+    "hide-single-layout": true,
+    "tooltip-format": "{long}",
+    "on-click": "swaymsg input type:keyboard xkb_switch_layout next"
   }
 }
