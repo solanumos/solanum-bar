@@ -2,6 +2,6 @@
   "include": ["/usr/share/solanum/bar/modules.jsonc"],
   "width": 0,
   "modules-left": ["sway/workspaces", "sway/mode", "sway/window"],
-  "modules-center": [],
+  "modules-center": ["clock"],
   "modules-right": []
 }
