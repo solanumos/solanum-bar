@@ -32,5 +32,13 @@
       "on-scroll-up": "shift_down",
       "on-scroll-down": "shift_up"
     }
+  },
+  "mpris": {
+    "format": "{dynamic}",
+    "format-paused": "PAUSED {dynamic}",
+    "dynamic-len": 40,
+    "tooltip-format": "{player}: {dynamic}",
+    "on-scroll-up": "playerctl previous",
+    "on-scroll-down": "playerctl next"
   }
 }

@@ -65,3 +65,7 @@ tooltip label {
   color: {{ bg }};
   background-color: {{ fg }};
 }
+
+#mpris.paused {
+  color: {{ fg-2 }};
+}
