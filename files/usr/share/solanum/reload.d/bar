@@ -1,2 +1,5 @@
 #!/bin/sh
-exec systemctl --user try-restart solanum-bar.service
+for process in /proc/[0-9]*; do
+  [ -O "$process" ] && [ "$(cat "$process/comm" 2>/dev/null)" = waybar ] && kill -USR2 "${process#/proc/}" 2>/dev/null
+done
+exit 0
