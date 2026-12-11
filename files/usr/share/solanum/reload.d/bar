@@ -1,2 +1,2 @@
 #!/bin/sh
-exec systemctl --user try-restart solanum-bar.service solanum-dock.service
+exec systemctl --user try-restart solanum-bar.service
