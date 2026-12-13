@@ -3,5 +3,5 @@
   "width": 0,
   "modules-left": ["custom/search", "sway/workspaces", "sway/mode"],
   "modules-center": ["mpris", "clock", "custom/focus"],
-  "modules-right": ["privacy", "idle_inhibitor", "tray", "network", "custom/vpn", "bluetooth", "pulseaudio", "battery", "sway/language", "custom/accessibility", "custom/notifications"]
+  "modules-right": ["custom/recording", "privacy", "idle_inhibitor", "tray", "network", "custom/vpn", "bluetooth", "pulseaudio", "battery", "sway/language", "custom/accessibility", "custom/notifications"]
 }
