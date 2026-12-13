@@ -27,7 +27,7 @@ save() {
 begin() {
   save focus "$1" "$1"
   hold enable
-  systemctl --user start solanum-focus.service || true
+  systemctl --user restart solanum-focus.service || true
 }
 
 stop() {
