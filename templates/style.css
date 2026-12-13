@@ -1,0 +1,168 @@
+* {
+  font-family: "{{ display }}";
+  font-size: {{ display-size }}px;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+  text-shadow: none;
+  background-image: none;
+}
+
+window#waybar {
+  background-color: {{ raise }};
+  color: {{ fg }};
+}
+
+window#waybar.top {
+  border-bottom: 1px solid {{ line }};
+}
+
+window#waybar.bottom {
+  border-top: 1px solid {{ line }};
+}
+
+window#waybar.left {
+  border-right: 1px solid {{ line }};
+}
+
+.modules-left > widget > *,
+.modules-center > widget > *,
+.modules-right > widget > * {
+  padding: 0 8px;
+}
+
+tooltip {
+  background-color: {{ raise }};
+  border: 1px solid {{ line }};
+}
+
+tooltip label {
+  color: {{ fg }};
+}
+
+#workspaces {
+  padding: 0;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: {{ fg-2 }};
+  background-color: transparent;
+}
+
+#workspaces button:hover {
+  background-color: {{ dim }};
+}
+
+#workspaces button.visible {
+  color: {{ fg }};
+}
+
+#workspaces button.focused,
+#workspaces button.urgent,
+#mode {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#mpris.paused {
+  color: {{ fg-2 }};
+}
+
+#tray > .needs-attention {
+  background-color: {{ fg }};
+}
+
+menu {
+  background-color: {{ raise }};
+  border: 1px solid {{ line }};
+}
+
+menuitem {
+  padding: 4px 8px;
+  color: {{ fg }};
+}
+
+menuitem:hover {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+menuitem:disabled {
+  color: {{ fg-2 }};
+}
+
+#cpu.critical,
+#memory.critical,
+#temperature.critical {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#network.disconnected,
+#network.disabled,
+#bluetooth.off,
+#bluetooth.disabled {
+  color: {{ fg-2 }};
+}
+
+#pulseaudio.muted {
+  color: {{ fg-2 }};
+}
+
+#battery.critical:not(.charging):not(.plugged) {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#privacy,
+#idle_inhibitor.activated {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#custom-recording {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#custom-focus.focus {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#custom-notifications.quiet {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#custom-accessibility.on {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+window#waybar.left .modules-left > widget > *,
+window#waybar.left .modules-center > widget > *,
+window#waybar.left .modules-right > widget > * {
+  padding: 4px;
+}
+
+window#waybar.left #workspaces button {
+  padding: 4px;
+}
+
+#taskbar button {
+  padding: 0 8px;
+  color: {{ fg-2 }};
+  background-color: transparent;
+}
+
+#taskbar button:hover {
+  background-color: {{ dim }};
+}
+
+#taskbar button.active {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}

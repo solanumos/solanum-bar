@@ -1,0 +1,210 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 32,
+  "width": 64,
+  "spacing": 0,
+  "ipc": true,
+  "id": "solanum",
+  "sway/workspaces": {
+    "format": "{icon}{name}",
+    "format-icons": {
+      "urgent": "╱╱ ",
+      "default": ""
+    }
+  },
+  "sway/mode": {
+    "format": "{}"
+  },
+  "sway/window": {
+    "format": "{title}",
+    "max-length": 60,
+    "tooltip": false
+  },
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "{calendar}",
+    "calendar": {
+      "mode": "month",
+      "format": {
+        "today": "<b><u>{}</u></b>"
+      }
+    },
+    "actions": {
+      "on-scroll-up": "shift_down",
+      "on-scroll-down": "shift_up"
+    }
+  },
+  "mpris": {
+    "format": "{dynamic}",
+    "format-paused": "PAUSED {dynamic}",
+    "dynamic-len": 40,
+    "tooltip-format": "{player}: {dynamic}",
+    "on-scroll-up": "playerctl previous",
+    "on-scroll-down": "playerctl next"
+  },
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8
+  },
+  "cpu": {
+    "format": "CPU {usage}",
+    "format-critical": "╱╱ CPU {usage}",
+    "states": {
+      "critical": 85
+    },
+    "on-click": "x-terminal-emulator -e top"
+  },
+  "memory": {
+    "format": "MEM {percentage}",
+    "format-critical": "╱╱ MEM {percentage}",
+    "states": {
+      "critical": 90
+    },
+    "tooltip-format": "{used:0.1f} of {total:0.1f} GiB",
+    "on-click": "x-terminal-emulator -e top"
+  },
+  "temperature": {
+    "format": "TEMP {temperatureC}°",
+    "format-warning": "▒ TEMP {temperatureC}°",
+    "format-critical": "╱╱ TEMP {temperatureC}°",
+    "warning-threshold": 80,
+    "critical-threshold": 90,
+    "tooltip-format": "{temperatureC} °C"
+  },
+  "network": {
+    "format-wifi": "WIFI",
+    "format-ethernet": "WIRED",
+    "format-linked": "WIRED",
+    "format-disconnected": "OFFLINE",
+    "format-disabled": "NET OFF",
+    "tooltip-format-wifi": "{essid}, {signalStrength}%, {ipaddr}",
+    "tooltip-format-ethernet": "{ifname}, {ipaddr}",
+    "tooltip-format-disconnected": "Not connected",
+    "on-click": "nm-connection-editor"
+  },
+  "bluetooth": {
+    "format": "BT",
+    "format-off": "BT OFF",
+    "format-disabled": "BT OFF",
+    "format-connected": "BT {num_connections}",
+    "format-no-controller": "",
+    "tooltip-format": "{controller_alias}",
+    "tooltip-format-connected": "{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}",
+    "on-click": "blueman-manager"
+  },
+  "pulseaudio": {
+    "format": "VOL {volume}",
+    "format-muted": "VOL MUTE",
+    "scroll-step": 5,
+    "max-volume": 100,
+    "tooltip-format": "{desc}",
+    "on-click": "pavucontrol",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+  "backlight": {
+    "format": "LIGHT {percent}",
+    "scroll-step": 5,
+    "tooltip": false
+  },
+  "battery": {
+    "format": "BAT {capacity}",
+    "format-charging": "CHG {capacity}",
+    "format-plugged": "AC {capacity}",
+    "format-full": "BAT FULL",
+    "format-warning": "▒ BAT {capacity}",
+    "format-critical": "╱╱ BAT {capacity}",
+    "states": {
+      "warning": 30,
+      "critical": 15
+    },
+    "tooltip-format": "{timeTo}",
+    "on-click": "solanum-launcher system"
+  },
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "format-icons": {
+      "default": "BALANCED",
+      "power-saver": "SAVER",
+      "balanced": "BALANCED",
+      "performance": "FAST"
+    },
+    "tooltip-format": "{profile}, from {driver}"
+  },
+  "privacy": {
+    "icon-size": 12,
+    "icon-spacing": 8
+  },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "■ AWAKE",
+      "deactivated": "□ AWAKE"
+    },
+    "tooltip-format-activated": "Staying awake until you click again",
+    "tooltip-format-deactivated": "Click to stay awake"
+  },
+  "sway/scratchpad": {
+    "format": "HIDDEN {count}",
+    "show-empty": false,
+    "tooltip-format": "{app}: {title}",
+    "on-click": "solanum-overview"
+  },
+  "sway/language": {
+    "format": "{short}",
+    "hide-single-layout": true,
+    "tooltip-format": "{long}",
+    "on-click": "swaymsg input type:keyboard xkb_switch_layout next"
+  },
+  "custom/search": {
+    "exec": "echo SEARCH",
+    "exec-if": "false",
+    "interval": "once",
+    "tooltip": false,
+    "on-click": "solanum-launcher apps"
+  },
+  "custom/recording": {
+    "exec": "/usr/lib/solanum/bar/recording",
+    "exec-if": "command -v solanum-record >/dev/null",
+    "return-type": "json",
+    "interval": 1,
+    "escape": true,
+    "on-click": "solanum-record stop"
+  },
+  "custom/focus": {
+    "exec": "/usr/lib/solanum/bar/focus",
+    "exec-if": "test -e ~/.local/state/solanum/focus",
+    "return-type": "json",
+    "interval": 1,
+    "on-click": "/usr/lib/solanum/bar/focus pick"
+  },
+  "custom/notifications": {
+    "exec": "/usr/lib/solanum/bar/notifications",
+    "exec-if": "command -v dunstctl >/dev/null",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 9,
+    "on-click": "/usr/lib/solanum/bar/notifications pick"
+  },
+  "custom/vpn": {
+    "exec": "/usr/lib/solanum/bar/vpn",
+    "exec-if": "command -v nmcli >/dev/null",
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "/usr/lib/solanum/bar/vpn pick"
+  },
+  "custom/accessibility": {
+    "exec": "/usr/lib/solanum/bar/accessibility",
+    "exec-if": "false",
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "/usr/lib/solanum/bar/accessibility pick"
+  },
+  "wlr/taskbar": {
+    "format": "{name}",
+    "tooltip-format": "{title}",
+    "on-click": "activate",
+    "on-click-middle": "close"
+  }
+}

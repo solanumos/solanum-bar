@@ -1,0 +1,11 @@
+[Unit]
+Description=The bar, from Waybar
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/solanum/bar/start
+Restart=on-failure
+
+[Install]
+WantedBy=solanum-session.target

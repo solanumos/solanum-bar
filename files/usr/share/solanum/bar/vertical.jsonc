@@ -1,0 +1,49 @@
+{
+  "include": ["~/.config/solanum/bar/options/*.jsonc", "/usr/share/solanum/bar/modules.jsonc"],
+  "position": "left",
+  "height": 0,
+  "modules-left": ["custom/search", "sway/workspaces", "sway/mode"],
+  "modules-center": ["mpris", "clock", "custom/focus"],
+  "modules-right": ["custom/recording", "privacy", "idle_inhibitor", "tray", "network", "custom/vpn", "bluetooth", "pulseaudio", "backlight", "battery", "sway/language", "custom/accessibility", "custom/notifications"],
+  "mpris": {
+    "format": "PLAY",
+    "format-paused": "PAUSE"
+  },
+  "clock": {
+    "format": "{:%H\n%M}"
+  },
+  "custom/focus": {
+    "format": "{alt}"
+  },
+  "idle_inhibitor": {
+    "format-icons": {
+      "activated": "■\nAWAKE",
+      "deactivated": "□\nAWAKE"
+    }
+  },
+  "network": {
+    "format-disconnected": "NO NET",
+    "format-disabled": "NET\nOFF"
+  },
+  "custom/vpn": {
+    "format": "{alt}"
+  },
+  "pulseaudio": {
+    "format": "VOL\n{volume}",
+    "format-muted": "VOL\nMUTE"
+  },
+  "backlight": {
+    "format": "LIGHT\n{percent}"
+  },
+  "battery": {
+    "format": "BAT\n{capacity}",
+    "format-charging": "CHG\n{capacity}",
+    "format-plugged": "AC\n{capacity}",
+    "format-full": "BAT\nFULL",
+    "format-warning": "▒ BAT\n{capacity}",
+    "format-critical": "╱╱ BAT\n{capacity}"
+  },
+  "custom/notifications": {
+    "format": "{alt}"
+  }
+}
