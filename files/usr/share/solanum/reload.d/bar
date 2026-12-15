@@ -1,5 +1,7 @@
 #!/bin/sh
 for process in /proc/[0-9]*; do
-  [ -O "$process" ] && [ "$(cat "$process/comm" 2>/dev/null)" = waybar ] && kill -USR2 "${process#/proc/}" 2>/dev/null
+  [ -O "$process" ] && [ "$(cat "$process/comm" 2>/dev/null)" = waybar ] &&
+    grep -Eq '^Sig(Blk|Cgt):.*[89abcdef]..$' "$process/status" 2>/dev/null &&
+    kill -USR2 "${process#/proc/}" 2>/dev/null
 done
 exit 0
