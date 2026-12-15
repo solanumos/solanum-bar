@@ -14,7 +14,7 @@ for process in /proc/[0-9]*; do
     grep -Eq '^Sig(Blk|Cgt):.*[89abcdef]..$' "$process/status" 2>/dev/null &&
     stat=$(cat "$process/stat" 2>/dev/null) || continue
   set -- ${stat##*") "}
-  ready=$((${20} * 100 / hz + 200))
+  ready=$((${20} * 100 / hz + 300))
   [ "$ready" -ge $((last + 200)) ] || ready=$((last + 200))
   [ "$ready" -le $((begin + 300)) ] || continue
   rest=$((ready - $(now)))
