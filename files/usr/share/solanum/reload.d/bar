@@ -1,2 +1,24 @@
 #!/bin/sh
-exec systemctl --user try-restart solanum-bar.service
+stamp="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/solanum/bar/reloaded"
+now() {
+  read -r up _ </proc/uptime
+  echo "${up%.*}${up#*.}"
+}
+begin=$(now)
+hz=$(getconf CLK_TCK)
+mkdir -p "${stamp%/*}" && exec 9>>"$stamp" || exit 1
+flock -w 3 9 || exit 0
+read -r last <"$stamp" || last=0
+for process in /proc/[0-9]*; do
+  [ -O "$process" ] && { read -r comm <"$process/comm"; } 2>/dev/null && [ "$comm" = waybar ] &&
+    grep -Eq '^Sig(Blk|Cgt):.*[89abcdef]..$' "$process/status" 2>/dev/null &&
+    { read -r stat <"$process/stat"; } 2>/dev/null || continue
+  set -- ${stat##*") "}
+  ready=$((${20} * 100 / hz + 300))
+  [ "$ready" -ge $((last + 200)) ] || ready=$((last + 200))
+  [ "$ready" -le $((begin + 300)) ] || continue
+  rest=$((ready - $(now)))
+  [ "$rest" -le 0 ] || sleep "$((rest / 100)).$((rest / 10 % 10))$((rest % 10))"
+  kill -USR2 "${process#/proc/}" 2>/dev/null && now >"$stamp"
+done
+exit 0
