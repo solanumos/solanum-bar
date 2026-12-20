@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::io;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -10,6 +11,10 @@ use solanum_common::look::gtk::{gio, glib};
 
 const SETTLE: Duration = Duration::from_millis(60);
 const LONGEST: Duration = Duration::from_millis(400);
+
+thread_local! {
+    static JOBS: Cell<usize> = const { Cell::new(0) };
+}
 
 pub struct Teller<T>(mpsc::UnboundedSender<T>);
 
@@ -39,12 +44,19 @@ pub fn later<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + 'static,
 ) {
+    JOBS.with(|jobs| jobs.set(jobs.get() + 1));
     glib::spawn_future_local(async move {
-        match gio::spawn_blocking(work).await {
+        let result = gio::spawn_blocking(work).await;
+        JOBS.with(|jobs| jobs.set(jobs.get() - 1));
+        match result {
             Ok(result) => done(result),
             Err(_) => log::error("a job for the panel ended early"),
         }
     });
+}
+
+pub fn working() -> bool {
+    JOBS.with(|jobs| jobs.get() > 0)
 }
 
 fn settle(watch: &mut Watch) {

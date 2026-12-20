@@ -4,6 +4,7 @@ mod feed;
 mod find;
 mod items;
 mod level;
+mod others;
 mod panels;
 mod place;
 mod pulse;
@@ -92,6 +93,7 @@ fn toggle(app: &gtk::Application, open: &Open, name: &str) {
         }
     });
     build(&shell);
+    others::watch(&shell);
     shell.window.present();
     open.replace(Some((name.to_string(), shell)));
 }

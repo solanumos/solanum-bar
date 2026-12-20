@@ -4,10 +4,13 @@ use std::time::Duration;
 
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, cairo, glib};
+use solanum_common::look::layer_shell::{KeyboardMode, LayerShell};
 use solanum_common::look::{self, Frame, Layer, Page, Row};
-use solanum_common::run;
+use solanum_common::sway::Sway;
 use solanum_common::words::t;
+use solanum_common::{log, run};
 
+use crate::feed::{later, working};
 use crate::find::{classed, labels, type_at_once, typed};
 use crate::place::{Room, WIDTH};
 
@@ -34,6 +37,8 @@ pub struct Shell {
     placed: Cell<bool>,
     tallest: Cell<i32>,
     told: RefCell<String>,
+    others: RefCell<Vec<i64>>,
+    bar: Cell<Option<cairo::RectangleInt>>,
 }
 
 impl Shell {
@@ -62,6 +67,8 @@ impl Shell {
             placed: Cell::new(false),
             tallest: Cell::new(TALLEST),
             told: RefCell::default(),
+            others: RefCell::default(),
+            bar: Cell::new(None),
         });
         shell.listen();
         shell
@@ -141,11 +148,56 @@ impl Shell {
         self.room.put(&self.panel, spot);
         self.tallest.set(TALLEST.min(self.room.tallest(spot)));
         self.panel.set_opacity(1.0);
+        self.bar.set(Some(self.room.bar(spot)));
+        self.reach();
+    }
+
+    fn reach(&self) {
+        let (Some(surface), Some(bar)) = (self.window.surface(), self.bar.get()) else {
+            return;
+        };
         let whole = cairo::RectangleInt::new(0, 0, self.room.width, self.room.height);
-        let free = cairo::Region::create_rectangle(&whole);
-        let cut = free.subtract_rectangle(&self.room.bar(spot));
-        if let (Some(surface), Ok(())) = (self.window.surface(), cut) {
-            surface.set_input_region(&free);
+        let region = match self.others.borrow().is_empty() {
+            true => cairo::Region::create_rectangle(&whole),
+            false => {
+                let area = self.panel.compute_bounds(&self.window);
+                let area = area.unwrap_or_else(gtk::graphene::Rect::zero);
+                cairo::Region::create_rectangle(&cairo::RectangleInt::new(
+                    area.x() as i32,
+                    area.y() as i32,
+                    area.width() as i32,
+                    area.height() as i32,
+                ))
+            }
+        };
+        if region.subtract_rectangle(&bar).is_ok() {
+            surface.set_input_region(&region);
+        }
+    }
+
+    pub fn make_way(&self, id: i64) {
+        if !working() {
+            self.close();
+            return;
+        }
+        self.others.borrow_mut().push(id);
+        self.window.set_keyboard_mode(KeyboardMode::OnDemand);
+        self.reach();
+        later(
+            move || Sway::connect()?.run(&format!("[con_id={id}] focus")),
+            |done| {
+                if let Err(error) = done {
+                    log::warn(format_args!("the other window has no focus: {error}"));
+                }
+            },
+        );
+    }
+
+    pub fn come_back(&self, id: i64) {
+        self.others.borrow_mut().retain(|other| *other != id);
+        if self.others.borrow().is_empty() {
+            self.window.set_keyboard_mode(KeyboardMode::Exclusive);
+            self.reach();
         }
     }
 
