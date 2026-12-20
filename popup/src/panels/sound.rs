@@ -3,15 +3,14 @@ use std::rc::Rc;
 
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Frame, Page, Row};
-use solanum_common::status::Status;
 use solanum_common::words::t;
 
 use crate::feed::{feed, later};
-use crate::find::say;
 use crate::items::{Item, Items, more};
 use crate::level::Level;
-use crate::pulse::{self, App, Card, Device, Sound, Way, lean};
+use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, lean};
 use crate::shell::Shell;
+use crate::tool::{self, keep, words};
 
 struct Side {
     way: Way,
@@ -41,20 +40,8 @@ struct Panel {
     heard: Rc<RefCell<Sound>>,
 }
 
-fn words(parts: &[&str]) -> Vec<String> {
-    parts.iter().map(|part| part.to_string()).collect()
-}
-
 fn run(row: &Row, args: Vec<String>) {
-    let row = row.clone();
-    later(
-        move || pulse::set(&args),
-        move |done| {
-            let failed = done.as_ref().err();
-            let words = failed.map_or("", String::as_str);
-            say(&row, failed.map(|_| Status::Fail), words);
-        },
-    );
+    keep(row, "", PROGRAM, args);
 }
 
 fn yes(on: bool) -> &'static str {
@@ -86,7 +73,7 @@ impl Side {
     fn new(frame: &Frame, page: &Page, way: Way) -> Side {
         let (loud, leaning) = (Rc::new(RefCell::new(0)), Rc::new(RefCell::new(0)));
         let lean_now = leaning.clone();
-        let volume = Level::new(percent(&t("Volume", &[])), move |value| {
+        let volume = Level::new(percent(&t("Volume", &[])), PROGRAM, move |value| {
             let value = value.unsigned_abs();
             let sides = match *lean_now.borrow() {
                 0 => vec![format!("{value}%")],
@@ -108,7 +95,7 @@ impl Side {
             let now = loud.clone();
             let row = Row::slider(&t("Balance", &[]), -100.0, 100.0, 10.0, 0.0);
             let row = row.help(&t("Left to right", &[]));
-            let level = Level::new(row, move |value| {
+            let level = Level::new(row, PROGRAM, move |value| {
                 let sides = lean(*now.borrow(), value).to_vec();
                 [words(&[&way.verb("volume"), way.usual()]), sides].concat()
             });
@@ -118,7 +105,7 @@ impl Side {
         let above = balance.as_ref().map_or(&mute, |level| &level.row);
         let devices = Items::new(frame, page, above, move |name, _| {
             let args = words(&[&way.verb("default"), name]);
-            later(move || pulse::set(&args), |_| {});
+            later(move || tool::run(PROGRAM, &args, None), |_| {});
         });
         Side {
             way,
@@ -168,7 +155,7 @@ impl Panel {
     fn app(self: &Rc<Self>, app: &App) -> Playing {
         let index = app.index.to_string();
         let own = index.clone();
-        let level = Level::new(percent(&app.name), move |value| {
+        let level = Level::new(percent(&app.name), PROGRAM, move |value| {
             words(&["set-sink-input-volume", &own, &format!("{value}%")])
         });
         let weak = Rc::downgrade(self);

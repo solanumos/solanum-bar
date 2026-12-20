@@ -11,7 +11,7 @@ use solanum_common::words::t;
 
 use crate::feed::Teller;
 
-const PROGRAM: &str = "pactl";
+pub const PROGRAM: &str = "pactl";
 const ASKING: u64 = 5;
 const MOST: usize = 8 << 20;
 const SETTLE: Duration = Duration::from_millis(60);
@@ -202,17 +202,6 @@ pub fn lean(percent: u32, balance: i32) -> [String; 2] {
         format!("{}%", percent * part / 100)
     };
     [side(balance), side(-balance)]
-}
-
-pub fn set(args: &[String]) -> Result<(), String> {
-    let output = Limit::secs(ASKING)
-        .english()
-        .capture(PROGRAM, args)
-        .map_err(|error| error.to_string())?;
-    match output.ok() {
-        true => Ok(()),
-        false => Err(output.errors().trim().to_string()),
-    }
 }
 
 fn news() -> Receiver<()> {

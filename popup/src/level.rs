@@ -9,7 +9,7 @@ use solanum_common::look::gtk::{self, gdk};
 
 use crate::feed::later;
 use crate::find::typed;
-use crate::pulse;
+use crate::tool::run;
 
 const HELD: Duration = Duration::from_millis(700);
 
@@ -17,6 +17,7 @@ type Words = Rc<dyn Fn(i32) -> Vec<String>>;
 
 pub struct Level {
     pub row: Row,
+    program: &'static str,
     scale: Option<gtk::Scale>,
     quiet: Cell<bool>,
     touched: Cell<Option<Instant>>,
@@ -26,10 +27,15 @@ pub struct Level {
 }
 
 impl Level {
-    pub fn new(row: Row, words: impl Fn(i32) -> Vec<String> + 'static) -> Rc<Level> {
+    pub fn new(
+        row: Row,
+        program: &'static str,
+        words: impl Fn(i32) -> Vec<String> + 'static,
+    ) -> Rc<Level> {
         let level = Rc::new(Level {
             scale: typed::<gtk::Scale>(&row),
             row,
+            program,
             quiet: Cell::new(false),
             touched: Cell::new(None),
             sending: Cell::new(false),
@@ -57,13 +63,13 @@ impl Level {
     }
 
     fn send(self: &Rc<Self>, value: i32) {
-        let words = (self.words)(value);
+        let (program, words) = (self.program, (self.words)(value));
         let level = self.clone();
         later(
-            move || pulse::set(&words),
+            move || run(program, &words, None),
             move |done| {
                 if let Err(why) = done {
-                    log::warn(format_args!("the volume stays as it was: {why}"));
+                    log::warn(format_args!("{} stays as it was: {why}", level.row.label()));
                 }
                 match level.next.take() {
                     Some(value) => level.send(value),
