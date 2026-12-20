@@ -1,0 +1,244 @@
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
+
+use solanum_common::bus::Bus;
+use solanum_common::bus::mpris::{Control, Mpris, Playback, Player};
+use solanum_common::log;
+use solanum_common::look::gtk::prelude::*;
+use solanum_common::look::gtk::{self, gdk, gio, glib};
+use solanum_common::look::{Frame, Page, Row};
+use solanum_common::words::t;
+
+use crate::feed::{feed, follow, later};
+use crate::find::classed;
+use crate::shell::Shell;
+
+const TICK: Duration = Duration::from_secs(1);
+const COVER: i32 = 64;
+const MOST: usize = 3;
+
+struct Card {
+    about: Row,
+    control: Row,
+    shown: Player,
+}
+
+struct Media {
+    frame: Frame,
+    page: Page,
+    nothing: Row,
+    cards: RefCell<Vec<Card>>,
+    asked: Cell<bool>,
+}
+
+fn act(player: &Player, control: Control) {
+    let player = player.clone();
+    later(
+        move || Mpris::new(&Bus::session()?).control(&player, control),
+        |done| {
+            if let Err(error) = done {
+                log::warn(format_args!("the player didn't answer: {error}"));
+            }
+        },
+    );
+}
+
+fn minutes(time: Duration) -> String {
+    let seconds = time.as_secs();
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    match hours {
+        0 => format!("{minutes}:{seconds:02}"),
+        _ => format!("{hours}:{minutes:02}:{seconds:02}"),
+    }
+}
+
+fn progress(player: &Player) -> String {
+    let state = match player.playback {
+        Playback::Playing => t("Playing", &[]),
+        Playback::Paused => t("Paused", &[]),
+        Playback::Stopped => t("Stopped", &[]),
+    };
+    match (player.position, player.length) {
+        (Some(at), Some(length)) => {
+            let times = [minutes(at.min(length)), minutes(length)];
+            t("%s, %s of %s", &[&state, &times[0], &times[1]])
+        }
+        _ => state,
+    }
+}
+
+fn pause_word(player: &Player) -> String {
+    match player.playback {
+        Playback::Playing => t("Pause", &[]),
+        _ => t("Play", &[]),
+    }
+}
+
+fn same(one: &Player, other: &Player) -> bool {
+    let track = |player: &Player| {
+        let player = player.clone();
+        (
+            player.service,
+            player.title,
+            player.artists,
+            player.album,
+            player.art,
+        )
+    };
+    track(one) == track(other)
+        && one.can_next == other.can_next
+        && one.can_previous == other.can_previous
+}
+
+fn cover(player: &Player) -> Option<gtk::Picture> {
+    let file = gio::File::for_uri(&player.art);
+    let path = file.path().filter(|_| file.is_native())?;
+    let picture = gtk::Picture::builder()
+        .content_fit(gtk::ContentFit::Cover)
+        .width_request(COVER)
+        .height_request(COVER)
+        .build();
+    picture.add_css_class("cover");
+    let shown = picture.clone();
+    later(
+        move || gdk::Texture::from_filename(path),
+        move |texture| match texture {
+            Ok(texture) => shown.set_paintable(Some(&texture)),
+            Err(error) => log::warn(format_args!("the cover can't be shown: {error}")),
+        },
+    );
+    Some(picture)
+}
+
+fn about(player: &Player) -> Row {
+    let title = match player.title.as_str() {
+        "" => t("Nothing is playing", &[]),
+        title => title.to_string(),
+    };
+    let artists = player.artists.join(", ");
+    let parts = [artists.as_str(), player.album.as_str()];
+    let parts: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    let row = Row::note(&title, "").help(&parts.join("\n"));
+    let line = row.child().and_then(|column| column.first_child());
+    if let (Some(line), Some(cover)) = (line.and_downcast::<gtk::Box>(), cover(player)) {
+        line.prepend(&cover);
+    }
+    row
+}
+
+fn step(row: &Row, player: &Player, control: Control, word: &str, first: bool) {
+    let can = match control {
+        Control::Next => player.can_next,
+        _ => player.can_previous,
+    };
+    let button = gtk::Button::builder()
+        .label(word)
+        .focusable(false)
+        .sensitive(can)
+        .build();
+    let player = player.clone();
+    button.connect_clicked(move |_| act(&player, control));
+    if let Some(box_) = classed::<gtk::Box>(row, "control") {
+        match first {
+            true => box_.prepend(&button),
+            false => box_.append(&button),
+        }
+    }
+}
+
+impl Media {
+    fn controls(&self, player: &Player) -> Row {
+        let pressed = player.clone();
+        let row = Row::button(&player.name, &pause_word(player))
+            .help(&progress(player))
+            .on_change(move |_| act(&pressed, Control::PlayPause));
+        let (back, next) = (t("Back", &[]), t("Next", &[]));
+        step(&row, player, Control::Previous, &back, true);
+        step(&row, player, Control::Next, &next, false);
+        let keys = gtk::EventControllerKey::new();
+        let player = player.clone();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            let control = match key {
+                gdk::Key::Left | gdk::Key::KP_Left if player.can_previous => Control::Previous,
+                gdk::Key::Right | gdk::Key::KP_Right if player.can_next => Control::Next,
+                gdk::Key::space => Control::PlayPause,
+                _ => return glib::Propagation::Proceed,
+            };
+            act(&player, control);
+            glib::Propagation::Stop
+        });
+        row.add_controller(keys);
+        let words = [t("play or pause", &[]), t("back, next", &[])];
+        let pairs = [("Space", words[0].as_str()), ("Left Right", &words[1])];
+        self.frame.hints(&row, &pairs);
+        row
+    }
+
+    fn show(&self, players: &[Player]) {
+        let players = &players[..players.len().min(MOST)];
+        self.nothing.set_visible(players.is_empty());
+        let kept = {
+            let cards = self.cards.borrow();
+            let pairs = cards.iter().zip(players);
+            cards.len() == players.len() && pairs.clone().all(|(card, new)| same(&card.shown, new))
+        };
+        if kept {
+            for (card, new) in self.cards.borrow_mut().iter_mut().zip(players) {
+                card.control.set(&pause_word(new));
+                card.control.clone().help(&progress(new));
+                card.shown = new.clone();
+            }
+            return;
+        }
+        let old = self.cards.take();
+        let focused = old.iter().position(|card| card.control.has_focus());
+        let mut cards = Vec::new();
+        for player in players {
+            let card = Card {
+                about: about(player),
+                control: self.controls(player),
+                shown: player.clone(),
+            };
+            self.page.add(&card.about);
+            self.page.add(&card.control);
+            cards.push(card);
+        }
+        let at = focused.or_else(|| (!self.asked.replace(true)).then_some(0));
+        if let Some(card) = at.and_then(|at| cards.get(at).or(cards.first())) {
+            card.control.grab_focus();
+        }
+        for card in old {
+            self.page.remove(&card.about);
+            self.page.remove(&card.control);
+        }
+        self.cards.replace(cards);
+    }
+}
+
+pub fn build(shell: &Rc<Shell>) {
+    let frame = shell.frame();
+    let page = frame.page("media", &t("Playing", &[]), "");
+    let nothing = Row::note(&t("Nothing is playing", &[]), "");
+    nothing.set_visible(false);
+    page.add(&nothing);
+    let media = Media {
+        frame,
+        page,
+        nothing,
+        cards: RefCell::default(),
+        asked: Cell::new(false),
+    };
+    feed(
+        |teller| {
+            let bus = Bus::session();
+            let read = || {
+                let bus = bus.as_ref().ok()?;
+                Mpris::new(bus).players().ok()
+            };
+            let open = || Mpris::new(&Bus::session()?).watch();
+            follow(&teller, TICK, open, || read().unwrap_or_default());
+        },
+        move |players: Vec<Player>| media.show(&players),
+    );
+}

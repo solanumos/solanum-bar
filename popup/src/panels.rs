@@ -1,3 +1,4 @@
+mod media;
 mod weather;
 
 use std::rc::Rc;
@@ -6,7 +7,10 @@ use crate::shell::Shell;
 
 type Build = fn(&Rc<Shell>);
 
-const PANELS: [(&str, Build); 1] = [("weather", weather::build)];
+const PANELS: [(&str, Build); 2] = [
+    ("media", media::build),
+    ("weather", weather::build),
+];
 
 pub fn names() -> Vec<&'static str> {
     PANELS.iter().map(|(name, _)| *name).collect()

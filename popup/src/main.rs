@@ -1,3 +1,4 @@
+mod feed;
 mod find;
 mod panels;
 mod place;
