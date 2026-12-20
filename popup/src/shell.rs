@@ -8,7 +8,7 @@ use solanum_common::look::{self, Frame, Layer, Page, Row};
 use solanum_common::run;
 use solanum_common::words::t;
 
-use crate::find::{classed, labels, typed};
+use crate::find::{classed, labels};
 use crate::place::{Room, WIDTH};
 
 const PATIENCE: Duration = Duration::from_millis(250);
@@ -33,6 +33,7 @@ pub struct Shell {
     room: Room,
     placed: Cell<bool>,
     tallest: Cell<i32>,
+    told: RefCell<String>,
 }
 
 impl Shell {
@@ -60,6 +61,7 @@ impl Shell {
             room: Room::read().unwrap_or_default(),
             placed: Cell::new(false),
             tallest: Cell::new(TALLEST),
+            told: RefCell::default(),
         });
         shell.listen();
         shell
@@ -101,6 +103,7 @@ impl Shell {
             if let Some(clock) = window.frame_clock() {
                 clock.connect_after_paint(move |_| {
                     if let Some(shell) = weak.upgrade() {
+                        shell.hints();
                         shell.grow();
                     }
                 });
@@ -114,12 +117,6 @@ impl Shell {
             }
         });
         self.window.add_controller(click);
-        let weak = self.weak();
-        self.window.connect_focus_widget_notify(move |_| {
-            if let Some(shell) = weak.upgrade() {
-                shell.hints_soon();
-            }
-        });
         let weak = self.weak();
         self.window.connect_close_request(move |_| {
             let back = weak.upgrade().is_some_and(|shell| shell.back());
@@ -152,34 +149,29 @@ impl Shell {
         }
     }
 
-    fn hints_soon(self: &Rc<Self>) {
-        let weak = self.weak();
-        glib::idle_add_local_once(move || {
-            if let Some(shell) = weak.upgrade() {
-                shell.hints();
-            }
-        });
-    }
-
     fn hints(&self) {
         let frames = self.frames.borrow();
         let strip = frames
             .last()
             .and_then(|frame| classed::<gtk::FlowBox>(frame.widget(), "hints"));
-        if let Some(strip) = strip {
-            if frames.len() > 1 {
-                let close = t("close", &[]);
-                labels(&strip, &|label| {
-                    if label.text() == close {
-                        label.set_text(&t("back", &[]));
-                    }
-                });
+        let Some(strip) = strip.filter(|strip| strip.width() > 0) else {
+            return;
+        };
+        let told = RefCell::new(format!("{} {}", frames.len(), strip.width()));
+        let close = t("close", &[]);
+        labels(&strip, &|label| {
+            if frames.len() > 1 && label.text() == close {
+                label.set_text(&t("back", &[]));
             }
-            strip.set_size_request(-1, -1);
-            let room = strip.width().max(WIDTH / 2);
-            let (_, need, _, _) = strip.measure(gtk::Orientation::Vertical, room);
-            strip.set_size_request(-1, need);
+            told.borrow_mut().push_str(&label.text());
+        });
+        if *self.told.borrow() == *told.borrow() {
+            return;
         }
+        strip.set_size_request(-1, -1);
+        let (_, need, _, _) = strip.measure(gtk::Orientation::Vertical, strip.width());
+        strip.set_size_request(-1, need);
+        self.told.replace(told.into_inner());
     }
 
     fn grow(&self) {
@@ -212,20 +204,12 @@ impl Shell {
         }
     }
 
-    pub fn frame(self: &Rc<Self>) -> Frame {
+    pub fn frame(&self) -> Frame {
         let frame = Frame::without_sidebar();
         self.fit(&frame);
         self.from
             .borrow_mut()
             .push(gtk::prelude::RootExt::focus(&self.window));
-        if let Some(search) = typed::<gtk::SearchEntry>(frame.widget()) {
-            let weak = self.weak();
-            search.connect_search_changed(move |_| {
-                if let Some(shell) = weak.upgrade() {
-                    shell.hints_soon();
-                }
-            });
-        }
         self.stack.add_child(frame.widget());
         self.stack.set_visible_child(frame.widget());
         self.views
