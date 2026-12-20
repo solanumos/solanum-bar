@@ -11,6 +11,6 @@ Description: The bar of Solanum
  network, battery and the rest, in words and numbers rather than icons. It
  comes in three layouts, full, minimal and down the left side, at the top or
  the bottom and in three sizes. A click on a widget opens its panel under it:
- the sound, the network, Bluetooth, the battery and power, the calendar, the
- notifications and what's playing. It can show the weather from Open-Meteo,
+ the sound, the network, VPNs, Bluetooth, your phone, the light, the battery
+ and power, the calendar, the notifications and what's playing. It can show the weather from Open-Meteo,
  which it asks only once you turn that on.
