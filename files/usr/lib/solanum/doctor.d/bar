@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+
+unit=solanum-bar.service
+own=("$HOME"/.config/solanum/bar/options/*.jsonc)
+[[ ! -f $HOME/.config/solanum/bar/config.jsonc ]] || own+=("$HOME/.config/solanum/bar/config.jsonc")
+
+usage() {
+  echo "usage: bar [fix settings]" >&2
+  exit 1
+}
+
+say() {
+  local IFS=$'\t'
+  printf '%s\n' "$*"
+}
+
+plain() {
+  jq -Rrs '
+    def kept: "(?<kept>\"(?:[^\"\\\\]|\\\\.)*\")|";
+    gsub(kept + "(?<note>//[^\n]*|/\\*(?:[^*]|\\*(?!/))*\\*/)"; .kept // (.note | gsub("[^\n]"; "")))
+    | gsub(kept + ",(?=\\s*[\\]}])"; .kept // "")' "$1"
+}
+
+trouble() {
+  local why
+  if [[ ! -f $1 || ! -r $1 ]]; then
+    echo "it can't be read"
+  elif why="$(plain "$1" | LC_ALL=C jq -e 'type == "object" or type == "array"' 2>&1 >/dev/null)"; then
+    return 1
+  else
+    why="${why#jq: }"
+    why="${why#parse error: }"
+    printf '%s\n' "${why:-it holds no settings}" | head -n 1
+  fi
+}
+
+settings() {
+  local file why first="" reason="" more=-1
+  for file in "${own[@]}"; do
+    why="$(trouble "$file")" || continue
+    reason="${reason:-$why}"
+    first="${first:-${file/#"$HOME"/\~}}"
+    ((more += 1))
+  done
+  case "$more" in
+    -1) return 0 ;;
+    0) say settings desktop fail "The bar can't start: $first has a mistake ($reason)" "Mend it, or rename it to end in .broken" "Set that file aside" ;;
+    *) say settings desktop fail "The bar can't start: $first has a mistake ($reason), and $more more do" "Mend them, or rename them to end in .broken" "Set those files aside" ;;
+  esac
+  return 1
+}
+
+aside() {
+  local file
+  for file in "${own[@]}"; do
+    ! trouble "$file" >/dev/null || mv -f -- "$file" "$file.broken"
+  done
+  [[ -n ${WAYLAND_DISPLAY:-} ]] || return 0
+  systemctl --user reset-failed "$unit" 2>/dev/null || true
+  systemctl --user restart "$unit"
+}
+
+case "${1:-}" in
+  "") settings || true ;;
+  fix)
+    case "${2:-}" in
+      settings) aside ;;
+      *) usage ;;
+    esac
+    ;;
+  *) usage ;;
+esac
