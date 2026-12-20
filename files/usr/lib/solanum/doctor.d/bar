@@ -9,7 +9,7 @@ own=("${options[@]}")
 [[ ! -f $HOME/.config/solanum/bar/config.jsonc ]] || own+=("$HOME/.config/solanum/bar/config.jsonc")
 
 usage() {
-  echo "usage: bar [fix settings]" >&2
+  echo "usage: bar [fix settings|shown]" >&2
   exit 1
 }
 
@@ -52,6 +52,17 @@ settings() {
     *) say settings desktop fail "The bar can't start: $first has a mistake ($reason), and $more more do" "Mend them, or rename them to end in .broken" "Set those files aside" ;;
   esac
   return 1
+}
+
+shown() {
+  local mode
+  mode="$(timeout 3 swaymsg -t get_bar_config solanum 2>/dev/null | jq -r '.mode // ""')" || return 0
+  case "$mode" in
+    "") ;;
+    hide) say shown desktop skip "The bar is hidden, and shows while you hold Super" "Settings' page for the bar can keep it in sight" ;;
+    invisible) say shown desktop warn "The bar runs, but is set never to show" "swaymsg bar solanum mode dock" "Show the bar" ;;
+    *) say shown desktop pass "The bar is there" ;;
+  esac
 }
 
 clicked() {
@@ -106,6 +117,7 @@ aside() {
 look() {
   settings || return 0
   clicks
+  [[ $(LC_ALL=C timeout 3 systemctl --user is-active "$unit" 2>/dev/null) != active ]] || shown
 }
 
 case "${1:-}" in
@@ -113,6 +125,7 @@ case "${1:-}" in
   fix)
     case "${2:-}" in
       settings) aside ;;
+      shown) swaymsg -q bar solanum mode dock ;;
       *) usage ;;
     esac
     ;;
