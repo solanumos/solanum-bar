@@ -1,3 +1,4 @@
+mod bluetooth;
 mod media;
 mod network;
 mod notifications;
@@ -10,9 +11,10 @@ use crate::shell::Shell;
 
 type Build = fn(&Rc<Shell>);
 
-const PANELS: [(&str, Build); 5] = [
+const PANELS: [(&str, Build); 6] = [
     ("sound", sound::build),
     ("network", network::build),
+    ("bluetooth", bluetooth::build),
     ("notifications", notifications::build),
     ("media", media::build),
     ("weather", weather::build),
