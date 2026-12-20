@@ -1,3 +1,4 @@
+mod bar;
 mod fetch;
 mod place;
 
@@ -8,12 +9,13 @@ use bar_forecast::{Weather, clock, round, word};
 use solanum_common::log;
 use solanum_common::words::{self, t};
 
-const USAGE: &str = "usage: solanum-weather [update]
+const USAGE: &str = "usage: solanum-weather [update | bar]
 
 Prints the weather it has. update asks Open-Meteo for it again, with no account,
 when weather=yes is in ~/.config/solanum/bar/weather.conf, and forgets it when it
 isn't. It sends where you are, to about a kilometre: place= in
-~/.config/solanum/desktop/place.conf, or your time zone's main city.";
+~/.config/solanum/desktop/place.conf, or your time zone's main city. bar prints it
+for the bar.";
 
 fn show() -> Result<(), String> {
     let weather = Weather::read().ok_or_else(|| match bar_forecast::on() {
@@ -42,14 +44,17 @@ fn show() -> Result<(), String> {
 fn update() -> Result<(), String> {
     if !bar_forecast::on() {
         let gone = Weather::forget();
-        return gone
-            .map(drop)
-            .map_err(|error| t("The weather can't be forgotten: %s", &[&error]));
+        if gone.map_err(|error| t("The weather can't be forgotten: %s", &[&error]))? {
+            bar::poke();
+        }
+        return Ok(());
     }
     let weather = fetch::weather(place::here()?, bar_forecast::units())?;
     weather
         .write()
-        .map_err(|error| t("The weather can't be saved: %s", &[&error]))
+        .map_err(|error| t("The weather can't be saved: %s", &[&error]))?;
+    bar::poke();
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -60,6 +65,10 @@ fn main() -> ExitCode {
     let done = match args.as_slice() {
         [] => show(),
         ["update"] => update(),
+        ["bar"] => {
+            bar::show();
+            Ok(())
+        }
         ["-h" | "--help"] => {
             println!("{}", t(USAGE, &[]));
             Ok(())

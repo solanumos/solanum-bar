@@ -400,6 +400,7 @@ name = "solanum-weather"
 version = "0.1.0"
 dependencies = [
  "bar-forecast",
+ "libc",
  "serde",
  "serde_json",
  "solanum-common",

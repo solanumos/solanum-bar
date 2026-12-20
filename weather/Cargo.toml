@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 solanum-common.workspace = true
 bar-forecast.workspace = true
+libc.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ureq = { version = "3.0.11", default-features = false, features = ["native-tls"] }

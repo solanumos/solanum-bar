@@ -179,6 +179,13 @@
     "interval": 1,
     "on-click": "/usr/lib/solanum/bar/focus pick"
   },
+  "custom/weather": {
+    "exec": "solanum-weather bar",
+    "return-type": "json",
+    "interval": 300,
+    "signal": 10,
+    "escape": true
+  },
   "custom/notifications": {
     "exec": "/usr/lib/solanum/bar/notifications",
     "exec-if": "command -v dunstctl >/dev/null",
