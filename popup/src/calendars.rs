@@ -1,7 +1,8 @@
 use solanum_common::words::t;
 
 const ISLAMIC: i64 = 227_015;
-const PERSIAN: i64 = 226_896;
+const PERSIAN: i64 = 226_895;
+const PERSIAN_CYCLE: i64 = 12_053;
 const HEBREW: i64 = -1_373_427;
 
 const ISLAMIC_MONTHS: [&str; 12] = [
@@ -87,33 +88,22 @@ fn islamic(day: i64) -> Date {
 }
 
 fn from_persian(year: i64, month: i64, day: i64) -> i64 {
-    let shifted = year - if year > 0 { 474 } else { 473 };
-    let cycle = shifted.rem_euclid(2820) + 474;
     let months = match month {
         ..=7 => 31 * (month - 1),
         _ => 30 * (month - 1) + 6,
     };
-    PERSIAN - 1
-        + 1_029_983 * shifted.div_euclid(2820)
-        + 365 * (cycle - 1)
-        + (682 * cycle - 110).div_euclid(2816)
-        + months
-        + day
+    PERSIAN + 365 * (year - 1) + (8 * year + 21).div_euclid(33) + months + day - 1
 }
 
 fn persian(day: i64) -> Date {
-    let since = day - from_persian(475, 1, 1);
-    let within = since.rem_euclid(1_029_983);
-    let years = match within {
-        1_029_982 => 2820,
-        _ => (2816 * within + 1_031_337).div_euclid(1_028_522),
-    };
-    let counted = 474 + 2820 * since.div_euclid(1_029_983) + years;
-    let year = if counted > 0 { counted } else { counted - 1 };
-    let in_year = 1 + day - from_persian(year, 1, 1);
+    let mut year = ((day - PERSIAN) * 33).div_euclid(PERSIAN_CYCLE) + 2;
+    while from_persian(year, 1, 1) > day {
+        year -= 1;
+    }
+    let in_year = day - from_persian(year, 1, 1);
     let month = match in_year {
-        ..=186 => (in_year + 30).div_euclid(31),
-        _ => (in_year - 6 + 29).div_euclid(30),
+        ..186 => in_year / 31 + 1,
+        _ => (in_year - 6) / 30 + 1,
     };
     Date {
         year,
