@@ -1,3 +1,4 @@
+mod calendars;
 mod code;
 mod feed;
 mod find;
