@@ -1,7 +1,7 @@
 Package: solanum-bar
-Architecture: all
+Architecture: any
 Maintainer: Ahmadlolbit <ahmadyassin714@gmail.com>
-Depends: solanum-desktop, waybar
+Depends: ${shlibs:Depends}, solanum-desktop, waybar, tzdata, ca-certificates
 Recommends: power-profiles-daemon, solanum-notifications, solanum-launcher, solanum-terminal | x-terminal-emulator, pavucontrol, wireplumber, pipewire-bin, sound-theme-freedesktop, nm-connection-editor, blueman, procps, libglib2.0-bin
 Section: x11
 Priority: optional
@@ -10,4 +10,5 @@ Description: The bar of Solanum
  Waybar as Solanum's bar: workspaces, the window's title, the clock, sound,
  network, battery and the rest, in words and numbers rather than icons. It
  comes in three layouts, full, minimal and down the left side, at the top or
- the bottom and in three sizes.
+ the bottom and in three sizes. It can show the weather from Open-Meteo, which
+ it asks only once you turn that on.
