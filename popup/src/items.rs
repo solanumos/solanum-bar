@@ -142,7 +142,20 @@ impl Items {
     }
 
     pub fn show(&self, items: &[Item]) {
-        let mut before = self.entries.take();
+        let stays = |entry: &Entry| items.iter().any(|item| item.id == entry.item.id);
+        let all = self.entries.take();
+        if let Some(at) = all.iter().position(|entry| entry.row.has_focus()) {
+            let (before, after) = (&all[..at], &all[at..]);
+            let next = after
+                .iter()
+                .chain(before.iter().rev())
+                .find(|one| stays(one));
+            next.map_or(&self.above, |entry| &entry.row).grab_focus();
+        }
+        let (mut before, gone): (Vec<Entry>, Vec<Entry>) = all.into_iter().partition(stays);
+        for entry in gone {
+            self.page.remove(&entry.row);
+        }
         let mut after: Vec<Entry> = Vec::new();
         let mut above = self.above.clone();
         for item in items {
