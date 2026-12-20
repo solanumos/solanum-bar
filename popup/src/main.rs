@@ -1,3 +1,4 @@
+mod code;
 mod feed;
 mod find;
 mod items;
@@ -6,6 +7,7 @@ mod panels;
 mod place;
 mod pulse;
 mod shell;
+mod tool;
 
 use std::cell::RefCell;
 use std::os::unix::process::CommandExt;
