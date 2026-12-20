@@ -112,7 +112,8 @@
   "backlight": {
     "format": "LIGHT {percent}",
     "scroll-step": 5,
-    "tooltip": false
+    "tooltip": false,
+    "on-click": "solanum-popup light"
   },
   "battery": {
     "format": "BAT {capacity}",
@@ -208,7 +209,17 @@
     "exec-if": "command -v nmcli >/dev/null",
     "return-type": "json",
     "interval": 10,
-    "on-click": "/usr/lib/solanum/bar/vpn pick"
+    "on-click": "solanum-popup vpn",
+    "on-click-right": "/usr/lib/solanum/bar/vpn pick"
+  },
+  "custom/phone": {
+    "exec": "/usr/lib/solanum/bar/phone",
+    "exec-if": "command -v solanum-phone >/dev/null",
+    "return-type": "json",
+    "interval": 30,
+    "escape": true,
+    "on-click": "solanum-popup phone",
+    "on-click-right": "kdeconnect-app"
   },
   "custom/accessibility": {
     "exec": "/usr/lib/solanum/bar/accessibility",

@@ -4,7 +4,7 @@
   "height": 0,
   "modules-left": ["custom/search", "sway/workspaces", "sway/mode"],
   "modules-center": ["mpris", "clock", "custom/focus"],
-  "modules-right": ["custom/recording", "privacy", "idle_inhibitor", "custom/weather", "tray", "network", "custom/vpn", "bluetooth", "pulseaudio", "backlight", "battery", "sway/language", "custom/accessibility", "custom/notifications"],
+  "modules-right": ["custom/recording", "privacy", "idle_inhibitor", "custom/weather", "tray", "network", "custom/vpn", "bluetooth", "custom/phone", "pulseaudio", "backlight", "battery", "sway/language", "custom/accessibility", "custom/notifications"],
   "mpris": {
     "format": "PLAY",
     "format-paused": "PAUSE"
@@ -26,6 +26,9 @@
     "format-disabled": "NET\nOFF"
   },
   "custom/vpn": {
+    "format": "{alt}"
+  },
+  "custom/phone": {
     "format": "{alt}"
   },
   "custom/weather": {
