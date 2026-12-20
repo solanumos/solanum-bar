@@ -33,13 +33,16 @@
     "actions": {
       "on-scroll-up": "shift_down",
       "on-scroll-down": "shift_up"
-    }
+    },
+    "on-click": "solanum-popup calendar"
   },
   "mpris": {
     "format": "{dynamic}",
     "format-paused": "PAUSED {dynamic}",
     "dynamic-len": 40,
     "tooltip-format": "{player}: {dynamic}",
+    "on-click": "solanum-popup media",
+    "on-click-middle": "playerctl play-pause",
     "on-scroll-up": "playerctl previous",
     "on-scroll-down": "playerctl next"
   },
@@ -81,7 +84,8 @@
     "tooltip-format-wifi": "{essid}, {signalStrength}%, {ipaddr}",
     "tooltip-format-ethernet": "{ifname}, {ipaddr}",
     "tooltip-format-disconnected": "Not connected",
-    "on-click": "nm-connection-editor"
+    "on-click": "solanum-popup network",
+    "on-click-right": "nm-connection-editor"
   },
   "bluetooth": {
     "format": "BT",
@@ -92,7 +96,8 @@
     "tooltip-format": "{controller_alias}",
     "tooltip-format-connected": "{device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}",
-    "on-click": "blueman-manager"
+    "on-click": "solanum-popup bluetooth",
+    "on-click-right": "blueman-manager"
   },
   "pulseaudio": {
     "format": "VOL {volume}",
@@ -100,8 +105,9 @@
     "scroll-step": 5,
     "max-volume": 100,
     "tooltip-format": "{desc}",
-    "on-click": "pavucontrol",
-    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    "on-click": "solanum-popup sound",
+    "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "pavucontrol"
   },
   "backlight": {
     "format": "LIGHT {percent}",
@@ -120,7 +126,8 @@
       "critical": 15
     },
     "tooltip-format": "{timeTo}",
-    "on-click": "solanum-launcher system"
+    "on-click": "solanum-popup power",
+    "on-click-right": "solanum-launcher system"
   },
   "power-profiles-daemon": {
     "format": "{icon}",
@@ -184,7 +191,8 @@
     "return-type": "json",
     "interval": 300,
     "signal": 10,
-    "escape": true
+    "escape": true,
+    "on-click": "solanum-popup weather"
   },
   "custom/notifications": {
     "exec": "/usr/lib/solanum/bar/notifications",
@@ -192,7 +200,8 @@
     "return-type": "json",
     "interval": 5,
     "signal": 9,
-    "on-click": "/usr/lib/solanum/bar/notifications pick"
+    "on-click": "solanum-popup notifications",
+    "on-click-right": "/usr/lib/solanum/bar/notifications pick"
   },
   "custom/vpn": {
     "exec": "/usr/lib/solanum/bar/vpn",
