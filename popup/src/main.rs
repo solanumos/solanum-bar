@@ -1,8 +1,10 @@
 mod feed;
 mod find;
 mod items;
+mod level;
 mod panels;
 mod place;
+mod pulse;
 mod shell;
 
 use std::cell::RefCell;
