@@ -1,6 +1,7 @@
 mod calendars;
 mod code;
 mod feed;
+mod files;
 mod find;
 mod items;
 mod level;

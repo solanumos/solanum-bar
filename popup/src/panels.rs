@@ -6,6 +6,7 @@ mod network;
 mod notifications;
 mod power;
 mod sound;
+mod vpn;
 mod weather;
 
 use std::rc::Rc;
@@ -14,9 +15,10 @@ use crate::shell::Shell;
 
 type Build = fn(&Rc<Shell>);
 
-const PANELS: [(&str, Build); 9] = [
+const PANELS: [(&str, Build); 10] = [
     ("sound", sound::build),
     ("network", network::build),
+    ("vpn", vpn::build),
     ("bluetooth", bluetooth::build),
     ("light", light::build),
     ("power", power::build),

@@ -62,15 +62,14 @@ pub fn more(frame: &Frame, row: &Row, first: &str, asked: impl Fn() + 'static) {
         glib::Propagation::from(more)
     });
     row.add_controller(keys);
-    let (move_word, more_word) = (t("move", &[]), t("more", &[]));
-    frame.hints(
-        row,
-        &[
-            ("Up Down", move_word.as_str()),
-            ("Enter", &first.to_lowercase()),
-            ("Space", more_word.as_str()),
-        ],
-    );
+    let first = first.to_lowercase();
+    let words = [t("move", &[]), t("more", &[])];
+    let mut pairs = vec![("Up Down", words[0].as_str())];
+    if !first.is_empty() {
+        pairs.push(("Enter", &first));
+    }
+    pairs.push(("Space", &words[1]));
+    frame.hints(row, &pairs);
 }
 
 impl Items {
@@ -139,6 +138,11 @@ impl Items {
         if let Some(entry) = entries.iter().find(|entry| entry.item.id == id) {
             self.draw(&entry.item, &entry.row);
         }
+    }
+
+    pub fn first(&self) -> Option<Row> {
+        let entries = self.entries.borrow();
+        entries.first().map(|entry| entry.row.clone())
     }
 
     pub fn show(&self, items: &[Item]) {
