@@ -3,6 +3,7 @@ mod code;
 mod feed;
 mod files;
 mod find;
+mod graph;
 mod items;
 mod level;
 mod others;

@@ -1,10 +1,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use solanum_common::bus::Bus;
 use solanum_common::bus::profiles::Profiles;
-use solanum_common::bus::upower::{Battery, Charge, Upower};
+use solanum_common::bus::upower::{Battery, Charge, History, Sample, Upower};
+use solanum_common::config::Conf;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{self, Page, Row};
 use solanum_common::run::Limit;
@@ -13,12 +14,15 @@ use solanum_common::words::t;
 
 use crate::feed::{feed, follow, later};
 use crate::find::say;
+use crate::graph::{DAY, Graph, WEEK};
 use crate::shell::{SETTINGS, Shell, there};
 use crate::tool::words;
 
 const UPOWER: &str = "org.freedesktop.UPower";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
 const EVERY: Duration = Duration::from_secs(10);
+const DRAWN: Duration = Duration::from_secs(120);
+const POINTS: u32 = 2000;
 const LIMIT: &str = "power.limit";
 const LIMITS: [&str; 3] = ["80", "90", "100"];
 const ASKING: u64 = 10;
@@ -49,31 +53,56 @@ const ACTS: [Act; 5] = [
 #[derive(Default)]
 struct News {
     batteries: Vec<(Battery, f64)>,
+    past: Option<(Duration, Vec<Vec<Sample>>)>,
     modes: Vec<String>,
     mode: String,
     slowed: Option<String>,
 }
 
+struct Shown {
+    path: String,
+    charge: Row,
+    health: Row,
+    graph: Graph,
+}
+
 struct Panel {
     page: Page,
     above: Row,
-    shown: RefCell<Vec<(String, Row, Row)>>,
+    shown: RefCell<Vec<Shown>>,
     mode: Row,
     modes: RefCell<Vec<String>>,
     limit: Row,
 }
 
-fn read(bus: Option<&Bus>) -> News {
+fn past(upower: &Upower, batteries: &[Battery]) -> (Duration, Vec<Vec<Sample>>) {
+    let week = Conf::load("settings", "power.conf").text("graph") == Some("week");
+    let span = if week { WEEK } else { DAY };
+    let samples = |battery: &Battery| {
+        let found = upower.history(battery, History::Charge, span, POINTS);
+        found.unwrap_or_default()
+    };
+    (span, batteries.iter().map(samples).collect())
+}
+
+fn read(bus: Option<&Bus>, drawn: &mut Option<Instant>) -> News {
     let Some(bus) = bus else {
         return News::default();
     };
-    let batteries = Upower::new(bus).batteries().unwrap_or_default();
+    let upower = Upower::new(bus);
+    let batteries = upower.batteries().unwrap_or_default();
+    let due = drawn.is_none_or(|at| at.elapsed() > DRAWN);
+    let past = due.then(|| past(&upower, &batteries));
+    if due {
+        *drawn = Some(Instant::now());
+    }
     let rate = |battery: &Battery| {
         let found = bus.property(UPOWER, &battery.path, DEVICE, "EnergyRate");
         found.unwrap_or(0.0)
     };
     let profiles = Profiles::new(bus);
     News {
+        past,
         batteries: batteries
             .into_iter()
             .map(|one| (rate(&one), one))
@@ -135,11 +164,11 @@ impl Panel {
     fn batteries(&self, batteries: &[(Battery, f64)]) {
         let mut shown = self.shown.borrow_mut();
         let paths: Vec<&str> = batteries.iter().map(|(one, _)| one.path.as_str()).collect();
-        let before: Vec<&str> = shown.iter().map(|(path, ..)| path.as_str()).collect();
+        let before: Vec<&str> = shown.iter().map(|one| one.path.as_str()).collect();
         if before != paths {
-            for (_, charge, health) in shown.drain(..) {
-                self.page.remove(&charge);
-                self.page.remove(&health);
+            for one in shown.drain(..) {
+                self.page.remove(&one.charge);
+                self.page.remove(&one.health);
             }
             let mut above = self.above.clone();
             for (at, (battery, _)) in batteries.iter().enumerate() {
@@ -152,24 +181,44 @@ impl Panel {
                 self.page.insert_after(&charge, &above);
                 self.page.insert_after(&health, &charge);
                 above = health.clone();
-                shown.push((battery.path.clone(), charge, health));
+                shown.push(Shown {
+                    path: battery.path.clone(),
+                    graph: Graph::below(&charge),
+                    charge,
+                    health,
+                });
             }
         }
-        for ((_, charge, worn), (battery, rate)) in shown.iter().zip(batteries) {
-            charge.set(&format!("{}%", battery.percent.round()));
+        for (one, (battery, rate)) in shown.iter().zip(batteries) {
+            one.charge.set(&format!("{}%", battery.percent.round()));
             let low = battery.charge == Charge::Discharging && battery.percent < LOW;
-            say(charge, low.then_some(Status::Warn), &state(battery, *rate));
+            let words = state(battery, *rate);
+            say(&one.charge, low.then_some(Status::Warn), &words);
             let found = health(battery);
-            worn.set_visible(found.is_some());
+            one.health.set_visible(found.is_some());
             if let Some((percent, cycles)) = found {
-                worn.set(&percent);
-                say(worn, None, &cycles);
+                one.health.set(&percent);
+                say(&one.health, None, &cycles);
             }
+        }
+    }
+
+    fn graphs(&self, news: &News) {
+        let Some((span, past)) = &news.past else {
+            return;
+        };
+        let limit = match self.limit.get_visible() {
+            true => self.limit.value().parse().unwrap_or(0),
+            false => 0,
+        };
+        for (one, samples) in self.shown.borrow().iter().zip(past) {
+            one.graph.draw(samples, *span, limit);
         }
     }
 
     fn show(&self, news: &News) {
         self.batteries(&news.batteries);
+        self.graphs(news);
         self.mode.set_visible(!news.modes.is_empty());
         if *self.modes.borrow() != news.modes {
             let words = MODES.map(|(value, word)| (value, t(word, &[])));
@@ -299,7 +348,8 @@ pub fn build(shell: &Rc<Shell>) {
         |teller| {
             let bus = Bus::system().ok();
             let open = || Upower::new(&Bus::system()?).watch();
-            follow(&teller, EVERY, open, || read(bus.as_ref()));
+            let mut drawn = None;
+            follow(&teller, EVERY, open, || read(bus.as_ref(), &mut drawn));
         },
         move |news| panel.show(&news),
     );
