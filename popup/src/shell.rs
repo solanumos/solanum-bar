@@ -8,7 +8,7 @@ use solanum_common::look::{self, Frame, Layer, Page, Row};
 use solanum_common::run;
 use solanum_common::words::t;
 
-use crate::find::{classed, labels};
+use crate::find::{classed, labels, type_at_once, typed};
 use crate::place::{Room, WIDTH};
 
 const PATIENCE: Duration = Duration::from_millis(250);
@@ -210,6 +210,9 @@ impl Shell {
         self.from
             .borrow_mut()
             .push(gtk::prelude::RootExt::focus(&self.window));
+        if let Some(search) = typed::<gtk::SearchEntry>(frame.widget()) {
+            type_at_once(&search);
+        }
         self.stack.add_child(frame.widget());
         self.stack.set_visible_child(frame.widget());
         self.views

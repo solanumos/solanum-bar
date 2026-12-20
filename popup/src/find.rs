@@ -46,3 +46,14 @@ pub fn say(row: &Row, status: Option<Status>, words: &str) {
     });
     row.status(status);
 }
+
+pub fn type_at_once(search: &gtk::SearchEntry) {
+    search.connect_changed(|search| {
+        let focus = search.root().and_then(|root| root.focus());
+        let inside = focus.is_some_and(|focus| focus.is_ancestor(search));
+        if !search.text().is_empty() && !inside {
+            search.grab_focus();
+            search.set_position(-1);
+        }
+    });
+}
