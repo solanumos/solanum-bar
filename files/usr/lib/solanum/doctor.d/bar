@@ -54,6 +54,13 @@ settings() {
   return 1
 }
 
+ended() {
+  local words
+  words="$(timeout 3 journalctl --user -q -o cat -n 200 -u "$unit" 2>/dev/null | sed -nE 's/^\[[^]]*\] \[(error|critical)\] //p' | tail -n 1 | tr -d '[:cntrl:]')" || true
+  [[ -n $words ]] || return 0
+  say ended desktop warn "The bar's last words: ${words:0:200}" "journalctl --user -u $unit has all it said"
+}
+
 shown() {
   local mode
   mode="$(timeout 3 swaymsg -t get_bar_config solanum 2>/dev/null | jq -r '.mode // ""')" || return 0
@@ -117,7 +124,10 @@ aside() {
 look() {
   settings || return 0
   clicks
-  [[ $(LC_ALL=C timeout 3 systemctl --user is-active "$unit" 2>/dev/null) != active ]] || shown
+  case "$(LC_ALL=C timeout 3 systemctl --user is-active "$unit" 2>/dev/null)" in
+    active) shown ;;
+    failed) ended ;;
+  esac
 }
 
 case "${1:-}" in
