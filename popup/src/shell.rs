@@ -19,6 +19,8 @@ const DRAWN: u32 = 3;
 const TALLEST: i32 = 760;
 const CHROME: i32 = 120;
 const UNSEEN: f64 = 0.01;
+const BETWEEN: i32 = 4;
+const PADDING: i32 = 16;
 pub const SETTINGS: &str = "solanum-settings";
 
 pub fn there(program: &str) -> bool {
@@ -36,8 +38,8 @@ pub struct Shell {
     room: Room,
     placed: Cell<bool>,
     tallest: Cell<i32>,
-    told: RefCell<String>,
     others: RefCell<Vec<i64>>,
+    hidden: Cell<bool>,
     bar: Cell<Option<cairo::RectangleInt>>,
 }
 
@@ -66,8 +68,8 @@ impl Shell {
             room: Room::read().unwrap_or_default(),
             placed: Cell::new(false),
             tallest: Cell::new(TALLEST),
-            told: RefCell::default(),
             others: RefCell::default(),
+            hidden: Cell::new(false),
             bar: Cell::new(None),
         });
         shell.listen();
@@ -175,7 +177,15 @@ impl Shell {
         }
     }
 
+    pub fn hide(&self) {
+        self.hidden.set(true);
+        self.window.set_visible(false);
+    }
+
     pub fn make_way(&self, id: i64) {
+        if self.hidden.get() {
+            return;
+        }
         if !working() {
             self.close();
             return;
@@ -209,21 +219,25 @@ impl Shell {
         let Some(strip) = strip.filter(|strip| strip.width() > 0) else {
             return;
         };
-        let told = RefCell::new(format!("{} {}", frames.len(), strip.width()));
         let close = t("close", &[]);
         labels(&strip, &|label| {
             if frames.len() > 1 && label.text() == close {
                 label.set_text(&t("back", &[]));
             }
-            told.borrow_mut().push_str(&label.text());
         });
-        if *self.told.borrow() == *told.borrow() {
-            return;
+        let children = std::iter::successors(strip.first_child(), |one| one.next_sibling());
+        let mut tops: Vec<i32> = Vec::new();
+        let mut tall = 0;
+        for child in children {
+            let top = child.compute_bounds(&strip).map(|area| area.y() as i32);
+            tops.extend(top.filter(|top| !tops.contains(top)));
+            tall = tall.max(child.measure(gtk::Orientation::Vertical, -1).1);
         }
-        strip.set_size_request(-1, -1);
-        let (_, need, _, _) = strip.measure(gtk::Orientation::Vertical, strip.width());
-        strip.set_size_request(-1, need);
-        self.told.replace(told.into_inner());
+        let lines = i32::try_from(tops.len()).unwrap_or(1).max(1);
+        let need = lines * tall + (lines - 1) * BETWEEN + PADDING;
+        if strip.height_request() != need {
+            strip.set_size_request(-1, need);
+        }
     }
 
     fn grow(&self) {
