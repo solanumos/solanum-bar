@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use solanum_common::config::Conf;
+use solanum_common::words::t;
 use solanum_common::{fs, log, paths};
 
 pub use sky::word;
@@ -15,6 +16,7 @@ const MOST: u64 = 64 * 1024;
 const FRESH: i64 = 3 * 60 * 60;
 const AHEAD: i64 = 5 * 60;
 const DAYS: usize = 7;
+const LINE: usize = 60;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -36,6 +38,7 @@ pub struct Day {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Weather {
     pub fetched: i64,
+    pub summary: String,
     pub units: Units,
     pub temperature: f64,
     pub feels: f64,
@@ -95,6 +98,8 @@ impl Weather {
         };
         warmth(self.temperature)
             && warmth(self.feels)
+            && self.summary.chars().count() <= LINE
+            && !self.summary.contains(char::is_control)
             && (0.0..=1000.0).contains(&self.wind)
             && self.humidity <= 100
             && self.days.len() <= DAYS
@@ -130,6 +135,11 @@ impl Weather {
             done => done.map(|()| true),
         }
     }
+}
+
+pub fn summary(temperature: f64, units: Units, code: u16) -> String {
+    let (degrees, sky) = (units.degrees(), word(code).to_lowercase());
+    t("%s%s, %s", &[&round(temperature), &degrees, &sky])
 }
 
 pub fn round(value: f64) -> String {

@@ -5,7 +5,7 @@ mod place;
 use std::env;
 use std::process::ExitCode;
 
-use bar_forecast::{Weather, clock, round, word};
+use bar_forecast::{Weather, clock, round};
 use solanum_common::log;
 use solanum_common::words::{self, t};
 
@@ -22,20 +22,12 @@ fn show() -> Result<(), String> {
         true => t("There's no weather from the last three hours", &[]),
         false => t("The weather is off: Settings turns it on", &[]),
     })?;
-    let degrees = weather.units.degrees();
-    let [now, feels] = [weather.temperature, weather.feels].map(round);
+    let (degrees, feels) = (weather.units.degrees(), round(weather.feels));
     println!(
         "{}",
         t(
-            "%s%s, %s, feels like %s%s, at %s",
-            &[
-                &now,
-                &degrees,
-                &word(weather.code).to_lowercase(),
-                &feels,
-                &degrees,
-                &clock(weather.fetched),
-            ],
+            "%s, feels like %s%s, at %s",
+            &[&weather.summary, &feels, &degrees, &clock(weather.fetched)],
         )
     );
     Ok(())

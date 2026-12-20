@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use bar_forecast::{Day, Units, Weather, now};
+use bar_forecast::{Day, Units, Weather, now, summary};
 use serde::Deserialize;
 use solanum_common::words::t;
 use ureq::Agent;
@@ -92,8 +92,10 @@ impl Daily {
 
 fn read(text: &str, units: Units) -> Option<Weather> {
     let answer: Answer = serde_json::from_str(text).ok()?;
+    let current = &answer.current;
     let weather = Weather {
         fetched: now(),
+        summary: summary(current.temperature_2m, units, current.weather_code),
         units,
         temperature: answer.current.temperature_2m,
         feels: answer.current.apparent_temperature,
