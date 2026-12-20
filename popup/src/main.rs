@@ -1,5 +1,6 @@
 mod feed;
 mod find;
+mod items;
 mod panels;
 mod place;
 mod shell;
