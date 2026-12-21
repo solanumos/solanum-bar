@@ -1,0 +1,92 @@
+use std::cell::Cell;
+use std::io;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use futures_channel::mpsc;
+use futures_util::StreamExt;
+use solanum_common::bus::Watch;
+use solanum_common::log;
+use solanum_common::look::gtk::{gio, glib};
+
+const SETTLE: Duration = Duration::from_millis(60);
+const LONGEST: Duration = Duration::from_millis(400);
+
+thread_local! {
+    static JOBS: Cell<usize> = const { Cell::new(0) };
+}
+
+pub struct Teller<T>(mpsc::UnboundedSender<T>);
+
+impl<T> Teller<T> {
+    pub fn tell(&self, news: T) -> bool {
+        self.0.unbounded_send(news).is_ok()
+    }
+}
+
+pub fn feed<T: Send + 'static>(
+    read: impl FnOnce(Teller<T>) + Send + 'static,
+    show: impl Fn(T) + 'static,
+) {
+    let (send, mut given) = mpsc::unbounded();
+    let reader = thread::Builder::new().name("feed".to_string());
+    if let Err(error) = reader.spawn(move || read(Teller(send))) {
+        log::error(format_args!("the panel can't be kept up to date: {error}"));
+    }
+    glib::spawn_future_local(async move {
+        while let Some(news) = given.next().await {
+            show(news);
+        }
+    });
+}
+
+pub fn later<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+    done: impl FnOnce(T) + 'static,
+) {
+    JOBS.with(|jobs| jobs.set(jobs.get() + 1));
+    glib::spawn_future_local(async move {
+        let result = gio::spawn_blocking(work).await;
+        JOBS.with(|jobs| jobs.set(jobs.get() - 1));
+        match result {
+            Ok(result) => done(result),
+            Err(_) => log::error("a job for the panel ended early"),
+        }
+    });
+}
+
+pub fn working() -> bool {
+    JOBS.with(|jobs| jobs.get() > 0)
+}
+
+fn settle(watch: &mut Watch) {
+    let until = Instant::now() + LONGEST;
+    while Instant::now() < until {
+        if !matches!(watch.wait(SETTLE), Ok(Some(_))) {
+            return;
+        }
+    }
+}
+
+pub fn follow<T>(
+    teller: &Teller<T>,
+    every: Duration,
+    open: impl Fn() -> io::Result<Watch>,
+    mut read: impl FnMut() -> T,
+) {
+    let mut watch = open().ok();
+    while teller.tell(read()) {
+        match watch.as_mut().map(|watch| watch.wait(every)) {
+            Some(Ok(Some(_))) => {
+                if let Some(watch) = watch.as_mut() {
+                    settle(watch);
+                }
+            }
+            Some(Ok(None)) => {}
+            Some(Err(_)) | None => {
+                thread::sleep(every);
+                watch = open().ok();
+            }
+        }
+    }
+}

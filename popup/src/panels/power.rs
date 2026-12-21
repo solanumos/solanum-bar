@@ -1,0 +1,356 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use solanum_common::bus::Bus;
+use solanum_common::bus::profiles::Profiles;
+use solanum_common::bus::upower::{Battery, Charge, History, Sample, Upower};
+use solanum_common::config::Conf;
+use solanum_common::look::gtk::prelude::*;
+use solanum_common::look::{self, Page, Row};
+use solanum_common::run::Limit;
+use solanum_common::status::Status;
+use solanum_common::words::t;
+
+use crate::feed::{feed, follow, later};
+use crate::find::say;
+use crate::graph::{DAY, Graph, WEEK};
+use crate::shell::{SETTINGS, Shell, there};
+use crate::tool::words;
+
+const UPOWER: &str = "org.freedesktop.UPower";
+const DEVICE: &str = "org.freedesktop.UPower.Device";
+const EVERY: Duration = Duration::from_secs(10);
+const DRAWN: Duration = Duration::from_secs(120);
+const POINTS: u32 = 2000;
+const LIMIT: &str = "power.limit";
+const LIMITS: [&str; 3] = ["80", "90", "100"];
+const ASKING: u64 = 10;
+const PASSWORD: u64 = 300;
+const LOW: f64 = 15.0;
+const MODES: [(&str, &str); 3] = [
+    ("power-saver", "Power saver"),
+    ("balanced", "Balanced"),
+    ("performance", "Performance"),
+];
+
+type Act = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    bool,
+);
+
+const ACTS: [Act; 5] = [
+    ("Lock the screen", "Lock", "solanum-lock", &[], false),
+    ("Sleep", "Sleep", "systemctl", &["suspend"], false),
+    ("Log out", "Log out", "swaymsg", &["exit"], true),
+    ("Restart", "Restart", "systemctl", &["reboot"], true),
+    ("Shut down", "Shut down", "systemctl", &["poweroff"], true),
+];
+
+#[derive(Default)]
+struct News {
+    batteries: Vec<(Battery, f64)>,
+    past: Option<(Duration, Vec<Vec<Sample>>)>,
+    modes: Vec<String>,
+    mode: String,
+    slowed: Option<String>,
+}
+
+struct Shown {
+    path: String,
+    charge: Row,
+    health: Row,
+    graph: Graph,
+}
+
+struct Panel {
+    page: Page,
+    above: Row,
+    shown: RefCell<Vec<Shown>>,
+    mode: Row,
+    modes: RefCell<Vec<String>>,
+    limit: Row,
+}
+
+fn past(upower: &Upower, batteries: &[Battery]) -> (Duration, Vec<Vec<Sample>>) {
+    let week = Conf::load("settings", "power.conf").text("graph") == Some("week");
+    let span = if week { WEEK } else { DAY };
+    let samples = |battery: &Battery| {
+        let found = upower.history(battery, History::Charge, span, POINTS);
+        found.unwrap_or_default()
+    };
+    (span, batteries.iter().map(samples).collect())
+}
+
+fn read(bus: Option<&Bus>, drawn: &mut Option<Instant>) -> News {
+    let Some(bus) = bus else {
+        return News::default();
+    };
+    let upower = Upower::new(bus);
+    let batteries = upower.batteries().unwrap_or_default();
+    let due = drawn.is_none_or(|at| at.elapsed() > DRAWN);
+    let past = due.then(|| past(&upower, &batteries));
+    if due {
+        *drawn = Some(Instant::now());
+    }
+    let rate = |battery: &Battery| {
+        let found = bus.property(UPOWER, &battery.path, DEVICE, "EnergyRate");
+        found.unwrap_or(0.0)
+    };
+    let profiles = Profiles::new(bus);
+    News {
+        past,
+        batteries: batteries
+            .into_iter()
+            .map(|one| (rate(&one), one))
+            .map(|(rate, one)| (one, rate))
+            .collect(),
+        modes: profiles.list().unwrap_or_default(),
+        mode: profiles.active().unwrap_or_default(),
+        slowed: profiles.degraded().ok().flatten(),
+    }
+}
+
+fn long(time: Duration) -> String {
+    let minutes = time.as_secs().div_ceil(60);
+    match (minutes / 60, minutes % 60) {
+        (0, minutes) => t("%d min", &[&minutes]),
+        (hours, 0) => t("%d h", &[&hours]),
+        (hours, minutes) => t("%d h %d min", &[&hours, &minutes]),
+    }
+}
+
+fn state(battery: &Battery, rate: f64) -> String {
+    let words = match (battery.charge, battery.until_empty, battery.until_full) {
+        (Charge::Discharging, Some(left), _) => t("%s left", &[&long(left)]),
+        (Charge::Discharging | Charge::Empty, ..) => t("On battery", &[]),
+        (Charge::Charging, _, Some(left)) => t("%s until it's full", &[&long(left)]),
+        (Charge::Charging, ..) => t("Charging", &[]),
+        (Charge::Full, ..) => t("Full", &[]),
+        (Charge::Held, ..) => t("Held at its charge limit", &[]),
+        (Charge::Unknown, ..) => t("Plugged in", &[]),
+    };
+    if rate < 0.1 {
+        return words;
+    }
+    let watts = format!("{rate:.1}");
+    match battery.charge {
+        Charge::Charging => t("%s, charging at %s W", &[&words, &watts]),
+        _ => t("%s, using %s W", &[&words, &watts]),
+    }
+}
+
+fn health(battery: &Battery) -> Option<(String, String)> {
+    let health = battery.health?;
+    let cycles = battery.cycles.filter(|cycles| *cycles > 0);
+    let cycles = cycles.map_or(String::new(), |cycles| {
+        t("%d full charges so far", &[&cycles])
+    });
+    Some((format!("{}%", health.round()), cycles))
+}
+
+fn set(row: &Row, work: impl FnOnce() -> Result<(), String> + Send + 'static) {
+    let row = row.clone();
+    later(work, move |done| match done {
+        Ok(()) => say(&row, None, ""),
+        Err(why) => say(&row, Some(Status::Fail), &why),
+    });
+}
+
+impl Panel {
+    fn batteries(&self, batteries: &[(Battery, f64)]) {
+        let mut shown = self.shown.borrow_mut();
+        let paths: Vec<&str> = batteries.iter().map(|(one, _)| one.path.as_str()).collect();
+        let before: Vec<&str> = shown.iter().map(|one| one.path.as_str()).collect();
+        if before != paths {
+            for one in shown.drain(..) {
+                self.page.remove(&one.charge);
+                self.page.remove(&one.health);
+            }
+            let mut above = self.above.clone();
+            for (at, (battery, _)) in batteries.iter().enumerate() {
+                let label = match batteries.len() {
+                    1 => t("Battery", &[]),
+                    _ => t("Battery %d", &[&(at + 1)]),
+                };
+                let charge = Row::note(&label, "");
+                let health = Row::note(&t("Its health", &[]), "");
+                self.page.insert_after(&charge, &above);
+                self.page.insert_after(&health, &charge);
+                above = health.clone();
+                shown.push(Shown {
+                    path: battery.path.clone(),
+                    graph: Graph::below(&charge),
+                    charge,
+                    health,
+                });
+            }
+        }
+        for (one, (battery, rate)) in shown.iter().zip(batteries) {
+            one.charge.set(&format!("{}%", battery.percent.round()));
+            let low = battery.charge == Charge::Discharging && battery.percent < LOW;
+            let words = state(battery, *rate);
+            say(&one.charge, low.then_some(Status::Warn), &words);
+            let found = health(battery);
+            one.health.set_visible(found.is_some());
+            if let Some((percent, cycles)) = found {
+                one.health.set(&percent);
+                say(&one.health, None, &cycles);
+            }
+        }
+    }
+
+    fn graphs(&self, news: &News) {
+        let Some((span, past)) = &news.past else {
+            return;
+        };
+        let limit = match self.limit.get_visible() {
+            true => self.limit.value().parse().unwrap_or(0),
+            false => 0,
+        };
+        for (one, samples) in self.shown.borrow().iter().zip(past) {
+            one.graph.draw(samples, *span, limit);
+        }
+    }
+
+    fn show(&self, news: &News) {
+        self.batteries(&news.batteries);
+        self.graphs(news);
+        self.mode.set_visible(!news.modes.is_empty());
+        if *self.modes.borrow() != news.modes {
+            let words = MODES.map(|(value, word)| (value, t(word, &[])));
+            let there = words
+                .iter()
+                .filter(|(value, _)| news.modes.iter().any(|mode| mode == value));
+            let there: Vec<(&str, &str)> = there.map(|(a, b)| (*a, b.as_str())).collect();
+            self.mode.choices(&there);
+            self.modes.replace(news.modes.clone());
+        }
+        if !news.mode.is_empty() && self.mode.value() != news.mode {
+            self.mode.set(&news.mode);
+        }
+        let slowed = news.slowed.as_deref().map(|why| match why {
+            "lap-detected" => t("Held back while it's on your lap", &[]),
+            _ => t("Held back while it's hot", &[]),
+        });
+        self.mode.clone().help(&slowed.unwrap_or_default());
+    }
+
+    fn limits(&self) {
+        self.limit.set_visible(false);
+        if !there(SETTINGS) {
+            return;
+        }
+        let row = self.limit.clone();
+        later(
+            || {
+                let output = Limit::secs(ASKING)
+                    .capture(SETTINGS, &["get", LIMIT])
+                    .ok()?;
+                let now = output.text().trim().to_string();
+                (output.ok() && LIMITS.contains(&now.as_str())).then_some(now)
+            },
+            move |now| {
+                if let Some(now) = now {
+                    row.set(&now);
+                    row.set_visible(true);
+                }
+            },
+        );
+    }
+}
+
+fn acts(shell: &Rc<Shell>, page: &Page) {
+    for (label, press, program, args, sure) in ACTS {
+        if !there(program) {
+            continue;
+        }
+        let weak = shell.weak();
+        let row = Row::button(&t(label, &[]), &t(press, &[]));
+        page.add(&row.on_change(move |_| {
+            let Some(shell) = weak.upgrade() else {
+                return;
+            };
+            if !sure {
+                shell.leave(program, args);
+                return;
+            }
+            let question = t("%s now? Save what's open first.", &[&t(label, &[])]);
+            let weak = shell.weak();
+            look::choose(&shell.window, &question, &[&t(press, &[])], move |answer| {
+                if let (Some(shell), Some(_)) = (weak.upgrade(), answer) {
+                    shell.leave(program, args);
+                }
+            });
+        }));
+    }
+}
+
+pub fn build(shell: &Rc<Shell>) {
+    let frame = shell.frame();
+    let page = frame.page("power", &t("Power", &[]), "");
+    let above = Row::note("", "");
+    above.set_visible(false);
+    page.add(&above);
+    let mode = Row::choice(&t("Power mode", &[]), &[], "");
+    mode.set_visible(false);
+    let own = mode.downgrade();
+    let mode = mode.on_change(move |value| {
+        if let Some(row) = own.upgrade() {
+            let value = value.to_string();
+            set(&row, move || {
+                let bus = Bus::system().map_err(|error| error.to_string())?;
+                let done = Profiles::new(&bus).set(&value);
+                done.map_err(|error| error.to_string())
+            });
+        }
+    });
+    page.add(&mode);
+    let words_of = LIMITS.map(|limit| format!("{limit}%"));
+    let limits: Vec<(&str, &str)> = LIMITS
+        .iter()
+        .zip(&words_of)
+        .map(|(limit, word)| (*limit, word.as_str()))
+        .collect();
+    let limit = Row::choice(&t("Stop charging at", &[]), &limits, "100");
+    let own = limit.downgrade();
+    let limit = limit.on_change(move |value| {
+        if let Some(row) = own.upgrade() {
+            let args = words(&["set", LIMIT, value]);
+            set(&row, move || {
+                let output = Limit::secs(PASSWORD)
+                    .capture(SETTINGS, &args)
+                    .map_err(|error| error.to_string())?;
+                let errors = output.errors();
+                let why = errors.lines().last().unwrap_or_default().to_string();
+                output.ok().then_some(()).ok_or(why)
+            });
+        }
+    });
+    page.add(&limit);
+    page.heading(&t("This computer", &[]));
+    acts(shell, &page);
+    page.heading(&t("More", &[]));
+    shell.more(&page, "power", "solanum-launcher");
+    let panel = Panel {
+        page,
+        above,
+        shown: RefCell::default(),
+        mode,
+        modes: RefCell::default(),
+        limit,
+    };
+    panel.limits();
+    feed(
+        |teller| {
+            let bus = Bus::system().ok();
+            let open = || Upower::new(&Bus::system()?).watch();
+            let mut drawn = None;
+            follow(&teller, EVERY, open, || read(bus.as_ref(), &mut drawn));
+        },
+        move |news| panel.show(&news),
+    );
+}

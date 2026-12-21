@@ -122,6 +122,11 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
+#custom-phone.low {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
 #custom-recording {
   color: {{ bg }};
   background-color: {{ fg }};

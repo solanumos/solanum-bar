@@ -1,0 +1,31 @@
+[[row]]
+name = "bar.weather"
+page = "bar"
+section = "Weather"
+label = "Weather in the bar"
+help = "From Open-Meteo every half hour, with no account; it's told where you are, to about a kilometre"
+keywords = ["forecast", "temperature", "rain", "open-meteo"]
+kind = "toggle"
+conf = "bar/weather.conf"
+key = "weather"
+live = ["exec systemctl --user restart solanum-weather.service"]
+
+[[row]]
+name = "bar.weather-units"
+page = "bar"
+section = "Weather"
+label = "Weather units"
+help = "The units of the temperature and the wind"
+keywords = ["forecast", "celsius", "fahrenheit", "degrees"]
+kind = "choice"
+conf = "bar/weather.conf"
+key = "units"
+live = ["exec systemctl --user restart solanum-weather.service"]
+
+[[row.choice]]
+value = "celsius"
+label = "Celsius and km/h"
+
+[[row.choice]]
+value = "fahrenheit"
+label = "Fahrenheit and mph"
