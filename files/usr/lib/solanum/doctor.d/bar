@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+
+unit=solanum-bar.service
+modules=/usr/share/solanum/bar/modules.jsonc
+options=("$HOME"/.config/solanum/bar/options/*.jsonc)
+own=("${options[@]}")
+[[ ! -f $HOME/.config/solanum/bar/config.jsonc ]] || own+=("$HOME/.config/solanum/bar/config.jsonc")
+
+usage() {
+  echo "usage: bar [fix settings|shown]" >&2
+  exit 1
+}
+
+say() {
+  local IFS=$'\t'
+  printf '%s\n' "$*"
+}
+
+plain() {
+  jq -Rrs '
+    def kept: "(?<kept>\"(?:[^\"\\\\]|\\\\.)*\")|";
+    gsub(kept + "(?<note>//[^\n]*|/\\*(?:[^*]|\\*(?!/))*\\*/)"; .kept // (.note | gsub("[^\n]"; "")))
+    | gsub(kept + ",(?=\\s*[\\]}])"; .kept // "")' "$1"
+}
+
+trouble() {
+  local why
+  if [[ ! -f $1 || ! -r $1 ]]; then
+    echo "it can't be read"
+  elif why="$(plain "$1" | LC_ALL=C jq -e 'type == "object" or type == "array"' 2>&1 >/dev/null)"; then
+    return 1
+  else
+    why="${why#jq: }"
+    why="${why#parse error: }"
+    printf '%s\n' "${why:-it holds no settings}" | head -n 1
+  fi
+}
+
+settings() {
+  local file why first="" reason="" more=-1
+  for file in "${own[@]}"; do
+    why="$(trouble "$file")" || continue
+    reason="${reason:-$why}"
+    first="${first:-${file/#"$HOME"/\~}}"
+    ((more += 1))
+  done
+  case "$more" in
+    -1) return 0 ;;
+    0) say settings desktop fail "The bar can't start: $first has a mistake ($reason)" "Mend it, or rename it to end in .broken" "Set that file aside" ;;
+    *) say settings desktop fail "The bar can't start: $first has a mistake ($reason), and $more more do" "Mend them, or rename them to end in .broken" "Set those files aside" ;;
+  esac
+  return 1
+}
+
+ended() {
+  local words
+  words="$(timeout 3 journalctl --user -q -o cat -n 200 -u "$unit" 2>/dev/null | sed -nE 's/^\[[^]]*\] \[(error|critical)\] //p' | tail -n 1 | tr -d '[:cntrl:]')" || true
+  [[ -n $words ]] || return 0
+  say ended desktop warn "The bar's last words: ${words:0:200}" "journalctl --user -u $unit has all it said"
+}
+
+shown() {
+  local mode
+  mode="$(timeout 3 swaymsg -t get_bar_config solanum 2>/dev/null | jq -r '.mode // ""')" || return 0
+  case "$mode" in
+    "") ;;
+    hide) say shown desktop skip "The bar is hidden, and shows while you hold Super" "Settings' page for the bar can keep it in sight" ;;
+    invisible) say shown desktop warn "The bar runs, but is set never to show" "swaymsg bar solanum mode dock" "Show the bar" ;;
+    *) say shown desktop pass "The bar is there" ;;
+  esac
+}
+
+clicked() {
+  local layout file radio
+  layout="$(/usr/lib/solanum/config bar config.jsonc)"
+  radio="$(ls /sys/class/bluetooth 2>/dev/null)" || true
+  for file in "$modules" "${options[@]}" "$layout"; do
+    plain "$file"
+  done | jq -rs --arg radio "$radio" '
+    reduce (.[] | if type == "array" then .[] else . end) as $file ({}; . * $file)
+    | [.["modules-left", "modules-center", "modules-right"] // [] | .[]] as $shown
+    | to_entries[] | select((.key | IN($shown[])) and (.key != "bluetooth" or $radio != "")) | .value
+    | objects | select(has("exec-if") | not)
+    | to_entries[] | select(.key | startswith("on-")) | .value | strings
+    | capture("^(?<name>[A-Za-z0-9_./-]+)( |$)").name
+    | select(IN("activate", "minimize", "minimize-raise", "maximize", "fullscreen", "close") | not)' | sort -u
+}
+
+package() {
+  case "$1" in
+    blueman-manager) echo blueman ;;
+    wpctl) echo wireplumber ;;
+    x-terminal-emulator) echo solanum-terminal ;;
+    *) echo "$1" ;;
+  esac
+}
+
+clicks() {
+  local name missing=() wanted=()
+  while read -r name; do
+    command -v "$name" >/dev/null || missing+=("$name")
+  done < <(clicked)
+  case "${#missing[@]}" in
+    0) return 0 ;;
+    1) name="${missing[0]} isn't" ;;
+    *) name="$(printf '%s, ' "${missing[@]::${#missing[@]}-1}" | sed 's/, $//') and ${missing[-1]} aren't" ;;
+  esac
+  mapfile -t wanted < <(for program in "${missing[@]}"; do package "$program"; done)
+  say clicks desktop warn "Some clicks on the bar do nothing: $name installed" "sudo apt install ${wanted[*]}"
+}
+
+aside() {
+  local file
+  for file in "${own[@]}"; do
+    ! trouble "$file" >/dev/null || mv -f -- "$file" "$file.broken"
+  done
+  [[ -n ${WAYLAND_DISPLAY:-} ]] || return 0
+  systemctl --user reset-failed "$unit" 2>/dev/null || true
+  systemctl --user restart "$unit"
+}
+
+look() {
+  settings || return 0
+  clicks
+  case "$(LC_ALL=C timeout 3 systemctl --user is-active "$unit" 2>/dev/null)" in
+    active) shown ;;
+    failed) ended ;;
+  esac
+}
+
+case "${1:-}" in
+  "") look ;;
+  fix)
+    case "${2:-}" in
+      settings) aside ;;
+      shown) swaymsg -q bar solanum mode dock ;;
+      *) usage ;;
+    esac
+    ;;
+  *) usage ;;
+esac
