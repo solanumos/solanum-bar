@@ -165,7 +165,7 @@ impl Panel {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("light", &t("Light", &[]), "");
+    let page = frame.page("light", &t("Brightness", &[]), "");
     let nothing = Row::note(&t("There's no light to change here", &[]), "");
     nothing.set_visible(false);
     page.add(&nothing);
