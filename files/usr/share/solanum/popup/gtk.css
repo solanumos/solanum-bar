@@ -66,6 +66,14 @@ window.popup list.rows > row.head.pictured {
   padding-bottom: 16px;
 }
 
+window.popup list.rows > row.slider box.text {
+  min-width: 72pt;
+}
+
+window.popup list.rows > row.slider label.reading {
+  min-width: 36pt;
+}
+
 window.popup box.now {
   padding: 8px 16px 16px;
   box-shadow: inset 0 -1px 0 0 var(--line);

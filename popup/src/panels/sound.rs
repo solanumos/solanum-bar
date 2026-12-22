@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use solanum_common::look::gtk;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Frame, Page, Row};
 use solanum_common::words::t;
 
 use crate::feed::feed;
-use crate::items::more;
 use crate::level::Level;
 use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, lean};
 use crate::shell::Shell;
@@ -160,24 +160,29 @@ impl Side {
 }
 
 impl Panel {
-    fn app(self: &Rc<Self>, app: &App) -> Playing {
+    fn app(&self, app: &App) -> Playing {
         let index = app.index.to_string();
-        let own = index.clone();
         let level = Level::new(percent(&app.name), PROGRAM, move |value| {
-            words(&["set-sink-input-volume", &own, &format!("{value}%")])
+            words(&["set-sink-input-volume", &index, &format!("{value}%")])
         });
-        let weak = Rc::downgrade(self);
-        let number = app.index;
-        more(&self.frame, &level.row, &t("keep", &[]), move || {
-            if let Some(panel) = weak.upgrade() {
-                panel.open(number);
-            }
-        });
+        let said = [t("change", &[]), t("more", &[])];
+        let pairs = [("Left Right", said[0].as_str()), ("Enter", &said[1])];
+        self.frame.hints(&level.row, &pairs);
         let app = app.clone();
         Playing { app, level }
     }
 
-    fn open(self: &Rc<Self>, index: u64) {
+    fn chosen(&self, row: &gtk::ListBoxRow) {
+        let apps = self.apps.borrow();
+        let app = apps.iter().find(|one| one.level.row == *row);
+        let index = app.map(|one| one.app.index);
+        drop(apps);
+        if let Some(index) = index {
+            self.open(index);
+        }
+    }
+
+    fn open(&self, index: u64) {
         let heard = self.heard.borrow();
         let Some(app) = heard.apps.iter().find(|app| app.index == index) else {
             return;
@@ -208,7 +213,7 @@ impl Panel {
         }));
     }
 
-    fn show_apps(self: &Rc<Self>, apps: &[App]) {
+    fn show_apps(&self, apps: &[App]) {
         let mut before = self.apps.take();
         let mut after = Vec::new();
         let mut above = self.playing.clone();
@@ -230,7 +235,7 @@ impl Panel {
             } else {
                 String::new()
             };
-            one.level.row.clone().tag(&word);
+            one.level.row.clone().help(&word);
             after.push(one);
         }
         for one in before {
@@ -275,7 +280,7 @@ impl Panel {
         }
     }
 
-    fn show(self: &Rc<Self>, sound: Result<Sound, String>) {
+    fn show(&self, sound: Result<Sound, String>) {
         let sound = match sound {
             Ok(sound) => sound,
             Err(why) => {
@@ -306,6 +311,7 @@ pub fn build(shell: &Rc<Shell>) {
     let into = Side::new(&page, Way::In);
     let modes = Shell::section(&page, &t("Device modes", &[]));
     shell.more(&page, "sound", "pavucontrol");
+    let list = playing.parent().and_downcast::<gtk::ListBox>();
     let panel = Rc::new(Panel {
         shell: shell.clone(),
         frame,
@@ -319,6 +325,14 @@ pub fn build(shell: &Rc<Shell>) {
         cards: RefCell::default(),
         heard: Rc::default(),
     });
+    let weak = Rc::downgrade(&panel);
+    if let Some(list) = list {
+        list.connect_row_activated(move |_, row| {
+            if let Some(panel) = weak.upgrade() {
+                panel.chosen(row);
+            }
+        });
+    }
     feed(
         |teller| pulse::follow(&teller),
         move |sound| panel.show(sound),
