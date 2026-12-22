@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::PathBuf;
@@ -13,7 +13,13 @@ use solanum_common::paths;
 use crate::widget::{News, Widget};
 
 const RELOADING: u64 = 200;
+const DRAWN: Duration = Duration::from_millis(150);
 const LOOK: Duration = Duration::from_secs(1);
+
+pub struct Still {
+    lock: Option<File>,
+    told: bool,
+}
 
 pub struct Bar {
     pid: libc::pid_t,
@@ -26,9 +32,13 @@ fn hundredths(text: &str) -> Option<u64> {
     word.replace('.', "").parse().ok()
 }
 
+fn reloaded() -> PathBuf {
+    paths::runtime().join("bar/reloaded")
+}
+
 fn reloading() -> bool {
     let read = |path: PathBuf| fs::read_to_string(path).ok();
-    let told = read(paths::runtime().join("bar/reloaded")).and_then(|text| hundredths(&text));
+    let told = read(reloaded()).and_then(|text| hundredths(&text));
     let now = read(PathBuf::from("/proc/uptime")).and_then(|text| hundredths(&text));
     told.zip(now)
         .is_some_and(|(told, now)| now < told + RELOADING)
@@ -43,6 +53,30 @@ fn ended(handle: &OwnedFd) {
     while unsafe { libc::poll(&mut poll, 1, -1) } < 0
         && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted
     {}
+}
+
+impl Still {
+    pub fn now() -> Option<Still> {
+        let path = reloaded();
+        if let Some(folder) = path.parent() {
+            let _ = fs::create_dir_all(folder);
+        }
+        let lock = OpenOptions::new().append(true).create(true).open(path).ok();
+        let free = lock.as_ref().is_none_or(|lock| {
+            let how = libc::LOCK_EX | libc::LOCK_NB;
+            unsafe { libc::flock(lock.as_raw_fd(), how) == 0 }
+        });
+        let still = Still { lock, told: false };
+        (free && !reloading()).then_some(still)
+    }
+}
+
+impl Drop for Still {
+    fn drop(&mut self) {
+        if self.told && self.lock.is_some() {
+            thread::sleep(DRAWN);
+        }
+    }
 }
 
 impl Bar {
@@ -61,17 +95,20 @@ impl Bar {
         })
     }
 
-    pub fn tell(&self, widget: Widget) -> bool {
-        let signal = widget.signal();
-        if reloading() || !takes(&self.process, signal) {
-            return false;
-        }
+    fn signal(&self, signal: libc::c_int) -> bool {
         let Some(handle) = &self.handle else {
             return unsafe { libc::kill(self.pid, signal) } == 0;
         };
         let handle = handle.as_raw_fd();
         let info: *const libc::siginfo_t = ptr::null();
         unsafe { libc::syscall(libc::SYS_pidfd_send_signal, handle, signal, info, 0) == 0 }
+    }
+
+    pub fn tell(&self, still: &mut Still, widget: Widget) -> bool {
+        let signal = widget.signal();
+        let told = takes(&self.process, signal) && self.signal(signal);
+        still.told |= told;
+        told
     }
 
     pub fn follow(&self, sender: Sender<News>) -> io::Result<()> {

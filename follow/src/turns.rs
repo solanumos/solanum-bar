@@ -1,7 +1,7 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use crate::bar::Bar;
+use crate::bar::{Bar, Still};
 use crate::files;
 use crate::widget::{News, Widget};
 
@@ -47,11 +47,21 @@ impl Turns {
 
     fn tell(&mut self) {
         let now = Instant::now();
+        if !self
+            .turns
+            .iter()
+            .any(|turn| turn.due.is_some_and(|due| due <= now))
+        {
+            return;
+        }
+        let mut still = Still::now();
         for (widget, turn) in Widget::ALL.into_iter().zip(&mut self.turns) {
             if turn.due.take_if(|due| *due <= now).is_none() {
                 continue;
             }
-            let told = self.bar.tell(widget);
+            let told = still
+                .as_mut()
+                .is_some_and(|still| self.bar.tell(still, widget));
             if told {
                 turn.told = Some(now);
             }
