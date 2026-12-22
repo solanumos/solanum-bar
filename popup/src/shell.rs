@@ -11,17 +11,16 @@ use solanum_common::sway::Sway;
 use solanum_common::words::t;
 
 use crate::feed::{later, working};
-use crate::find::{classed, labels, type_at_once, typed};
+use crate::find::{classed, type_at_once, typed};
 use crate::place::{Room, WIDTH};
 use crate::renderer;
 
 const PATIENCE: Duration = Duration::from_millis(250);
 const DRAWN: u32 = 3;
 const TALLEST: i32 = 760;
-const CHROME: i32 = 120;
+const LEAST: i32 = 120;
+const EDGES: i32 = 4;
 const UNSEEN: f64 = 0.01;
-const BETWEEN: i32 = 4;
-const PADDING: i32 = 16;
 pub const SETTINGS: &str = "solanum-settings";
 
 pub fn there(program: &str) -> bool {
@@ -55,7 +54,7 @@ impl Shell {
             .build();
         let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
         panel.add_css_class("panel");
-        panel.set_size_request(WIDTH, -1);
+        panel.set_size_request(WIDTH + EDGES, -1);
         panel.set_opacity(UNSEEN);
         panel.append(&stack);
         window.set_child(Some(&panel));
@@ -113,7 +112,6 @@ impl Shell {
             if let Some(clock) = window.frame_clock() {
                 clock.connect_after_paint(move |_| {
                     if let Some(shell) = weak.upgrade() {
-                        shell.hints();
                         shell.grow();
                     }
                 });
@@ -212,35 +210,6 @@ impl Shell {
         }
     }
 
-    fn hints(&self) {
-        let frames = self.frames.borrow();
-        let strip = frames
-            .last()
-            .and_then(|frame| classed::<gtk::FlowBox>(frame.widget(), "hints"));
-        let Some(strip) = strip.filter(|strip| strip.width() > 0) else {
-            return;
-        };
-        let close = t("close", &[]);
-        labels(&strip, &|label| {
-            if frames.len() > 1 && label.text() == close {
-                label.set_text(&t("back", &[]));
-            }
-        });
-        let children = std::iter::successors(strip.first_child(), |one| one.next_sibling());
-        let mut tops: Vec<i32> = Vec::new();
-        let mut tall = 0;
-        for child in children {
-            let top = child.compute_bounds(&strip).map(|area| area.y() as i32);
-            tops.extend(top.filter(|top| !tops.contains(top)));
-            tall = tall.max(child.measure(gtk::Orientation::Vertical, -1).1);
-        }
-        let lines = i32::try_from(tops.len()).unwrap_or(1).max(1);
-        let need = lines * tall + (lines - 1) * BETWEEN + PADDING;
-        if strip.height_request() != need {
-            strip.set_size_request(-1, need);
-        }
-    }
-
     fn grow(&self) {
         let frames = self.frames.borrow();
         let frame = frames.last();
@@ -253,7 +222,8 @@ impl Shell {
             return;
         };
         let (_, need, _, _) = sections.measure(gtk::Orientation::Vertical, sections.width());
-        let most = (self.tallest.get() - CHROME).max(CHROME);
+        let around = (self.panel.height() - view.height()).clamp(0, LEAST);
+        let most = (self.tallest.get() - around).max(LEAST);
         let need = need.clamp(1, most);
         if view.min_content_height() != need {
             view.set_max_content_height(-1);
@@ -265,6 +235,7 @@ impl Shell {
     fn fit(&self, frame: &Frame) {
         let room = frame.widget().last_child();
         if let Some(room) = room.and_downcast::<gtk::ScrolledWindow>() {
+            room.set_hscrollbar_policy(gtk::PolicyType::Never);
             room.set_propagate_natural_width(false);
             room.set_propagate_natural_height(true);
             room.set_min_content_width(WIDTH);
