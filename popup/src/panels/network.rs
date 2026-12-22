@@ -17,6 +17,7 @@ use crate::feed::{feed, follow, later};
 use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
+use crate::top;
 
 pub const WIFI: &str = "solanum-wifi";
 const EVERY: Duration = Duration::from_secs(5);
@@ -157,9 +158,15 @@ impl Panel {
     fn words(&self, news: &News) -> String {
         let words = match news {
             News { there: false, .. } => "NetworkManager isn't running",
-            News { wifi: None, .. } => "There's no Wi-Fi adapter",
-            News { on: false, .. } => "Off",
-            News { networks, .. } if networks.is_empty() => "Looking for networks",
+            News {
+                wifi: None, cables, ..
+            } if cables.is_empty() => "There's no Wi-Fi adapter",
+            News {
+                on: true,
+                wifi: Some(_),
+                networks,
+                ..
+            } if networks.is_empty() => "Looking for networks",
             _ => return String::new(),
         };
         t(words, &[])
@@ -168,7 +175,7 @@ impl Panel {
     fn show(&self, news: News) {
         self.toggle.clone().help(&self.words(&news));
         self.toggle.set(if news.on { "yes" } else { "no" });
-        self.toggle.set_sensitive(news.wifi.is_some());
+        top::works(&self.toggle, news.wifi.is_some());
         self.hidden
             .set_visible(news.on && news.wifi.is_some() && there(WIFI));
         let mut order = self.order.borrow_mut();
@@ -286,15 +293,16 @@ fn switch(value: &str, row: &Row) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("network", &t("Network", &[]), "");
-    let toggle = Row::toggle(&t("Wi-Fi", &[]), false);
+    let title = t("Network", &[]);
+    let toggle = top::switch(&frame, &title, &t("Wi-Fi", &[]));
+    let page = frame.page("network", &title, "");
+    let above = Shell::section(&page, "");
     let own = toggle.downgrade();
     let toggle = toggle.on_change(move |value| {
         if let Some(row) = own.upgrade() {
             switch(value, &row);
         }
     });
-    page.add(&toggle);
     let hidden = Row::button(&t("Join a hidden network", &[]), "");
     page.add(&hidden);
     let wired = Shell::section(&page, &t("Wired", &[]));
@@ -307,7 +315,7 @@ pub fn build(shell: &Rc<Shell>) {
         let (pressed, wire) = (weak.clone(), weak.clone());
         Panel {
             shell: shell.clone(),
-            air: Items::new(&frame, &page, &toggle, move |id, act| {
+            air: Items::new(&frame, &page, &above, move |id, act| {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(id, act);
                 }

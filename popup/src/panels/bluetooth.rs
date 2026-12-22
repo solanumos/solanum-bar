@@ -14,6 +14,7 @@ use crate::feed::{feed, follow, later};
 use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
+use crate::top;
 
 const SERVICE: &str = "org.bluez";
 const ADAPTER: &str = "org.bluez.Adapter1";
@@ -140,7 +141,7 @@ impl Panel {
             News {
                 adapter: Some(adapter),
                 ..
-            } if !adapter.powered => "Off",
+            } if !adapter.powered => return String::new(),
             News {
                 adapter: Some(adapter),
                 devices,
@@ -159,7 +160,7 @@ impl Panel {
         let looking = adapter.as_ref().is_some_and(|one| one.discovering);
         self.toggle.clone().help(&self.words(&news));
         self.toggle.set(if on { "yes" } else { "no" });
-        self.toggle.set_sensitive(adapter.is_some());
+        top::works(&self.toggle, adapter.is_some());
         for row in &self.own {
             row.set_visible(on);
         }
@@ -320,18 +321,17 @@ fn changes(panel: &Rc<Panel>, row: &Row, change: Change) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("bluetooth", &t("Bluetooth", &[]), "");
-    let toggle = Row::toggle(&t("Bluetooth", &[]), false);
-    page.add(&toggle);
+    let title = t("Bluetooth", &[]);
+    let toggle = top::switch(&frame, &title, "");
+    let page = frame.page("bluetooth", &title, "");
+    let above = Shell::section(&page, "");
     let look = Row::toggle(&t("Look for new devices", &[]), false)
         .help(&t("Put the device in pairing mode first", &[]));
     page.add(&look);
     page.heading(&t("This computer", &[]));
-    let visible = Row::toggle(&t("Visible to others", &[]), false).help(&t(
-        "Phones and computers find this one for three minutes",
-        &[],
-    ));
-    let name = Row::text(&t("Name", &[]), "").help(&t("What others see this computer as", &[]));
+    let visible = Row::toggle(&t("Visible to others", &[]), false)
+        .help(&t("Phones and computers find this one for 3 minutes", &[]));
+    let name = Row::text(&t("Name", &[]), "").help(&t("What others see", &[]));
     page.add(&visible);
     page.add(&name);
     shell.more(&page, "bluetooth", "blueman-manager");
@@ -339,7 +339,7 @@ pub fn build(shell: &Rc<Shell>) {
         let pressed = weak.clone();
         Panel {
             shell: shell.clone(),
-            items: Items::new(&frame, &page, &toggle, move |path, act| {
+            items: Items::new(&frame, &page, &above, move |path, act| {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(path, act);
                 }

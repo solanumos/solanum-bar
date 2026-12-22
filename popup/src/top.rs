@@ -2,7 +2,7 @@ use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, pango};
 use solanum_common::look::{Frame, Row};
 
-use crate::find::{classed, labels};
+use crate::find::{classed, labels, typed};
 
 const LINES: i32 = 2;
 
@@ -37,4 +37,31 @@ pub fn title(frame: &Frame, words: &str) -> Row {
     let row = Row::note(words, "");
     put(frame, &row);
     row
+}
+
+pub fn switch(frame: &Frame, words: &str, what: &str) -> Row {
+    let row = Row::toggle(words, false);
+    if let Some(said) = classed::<gtk::Label>(&row, "detail") {
+        said.set_css_classes(&["word", "whose"]);
+        said.set_wrap(false);
+    }
+    if let Some(switch) = typed::<gtk::Switch>(&row) {
+        switch.set_valign(gtk::Align::Center);
+    }
+    row.beside(what);
+    put(frame, &row);
+    works(&row, false);
+    row
+}
+
+pub fn works(row: &Row, works: bool) {
+    if let Some(control) = classed::<gtk::Box>(row, "control") {
+        control.set_visible(works);
+    }
+    row.set_activatable(works);
+    row.set_focusable(works);
+    let window = row.root().and_downcast::<gtk::Window>();
+    if let Some(window) = window.filter(|_| !works && row.has_focus()) {
+        GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+    }
 }
