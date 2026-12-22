@@ -5,27 +5,24 @@ window.popup box.panel {
 }
 
 window.popup box.content > entry {
-  margin: 12px 12px 0;
+  margin: 16px 16px 0;
 }
 
 window.popup box.content > label.title {
-  margin: 12px 12px 0;
+  margin: 16px 16px 0;
 }
 
 window.popup box.sections {
-  padding: 4px 0 0;
+  padding: 0 0 8px;
 }
 
 window.popup box.sections > label.help {
-  padding: 4px 12px 12px;
+  padding: 16px;
 }
 
-window.popup box.sections > box > label.heading {
-  padding: 12px 12px 4px;
-}
-
+window.popup box.sections > box > label.heading,
 window.popup list.rows > label.heading {
-  padding: 20px 12px 4px;
+  padding: 16px 16px 4px;
 }
 
 window.popup box.inner box.sections > box > label.heading {
@@ -34,11 +31,15 @@ window.popup box.inner box.sections > box > label.heading {
 }
 
 window.popup list.rows > row {
-  padding: 12px;
+  padding: 8px 16px;
 }
 
-window.popup flowbox.hints {
-  padding: 8px 12px;
+window.popup list.rows > row:last-child:not(:focus-within) {
+  box-shadow: none;
+}
+
+window.popup box.hints {
+  padding: 8px 16px;
 }
 
 window.popup picture.cover {
@@ -99,6 +100,5 @@ window.popup grid.days box.day.chosen {
 
 window.popup label.time {
   color: var(--soft);
-  font-size: 12px;
   font-feature-settings: "tnum";
 }
