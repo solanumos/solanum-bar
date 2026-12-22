@@ -28,7 +28,7 @@ pick() {
   if command -v orca >/dev/null; then
     if reader; then rows+=$'\nStop the screen reader'; else rows+=$'\nStart the screen reader'; fi
   fi
-  picked="$(/usr/lib/solanum/pick access <<<"$rows")" || exit 0
+  picked="$(/usr/lib/solanum/pick accessibility <<<"$rows")" || exit 0
   case "$picked" in
     "Larger text") gsettings set org.gnome.desktop.interface text-scaling-factor 1.25 ;;
     "Normal text") gsettings reset org.gnome.desktop.interface text-scaling-factor ;;
