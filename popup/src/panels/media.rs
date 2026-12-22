@@ -13,6 +13,7 @@ use solanum_common::words::t;
 use crate::feed::{feed, follow, later};
 use crate::find::classed;
 use crate::shell::Shell;
+use crate::top;
 
 const TICK: Duration = Duration::from_secs(1);
 const COVER: i32 = 64;
@@ -26,8 +27,8 @@ struct Card {
 
 struct Media {
     frame: Frame,
+    title: Row,
     page: Page,
-    nothing: Row,
     cards: RefCell<Vec<Card>>,
     asked: Cell<bool>,
 }
@@ -91,15 +92,19 @@ fn same(one: &Player, other: &Player) -> bool {
         && one.can_previous == other.can_previous
 }
 
-fn cover(player: &Player) -> Option<gtk::Picture> {
+fn cover(player: &Player) -> Option<gtk::Overlay> {
     let file = gio::File::for_uri(&player.art);
     let path = file.path().filter(|_| file.is_native())?;
     let picture = gtk::Picture::builder()
         .content_fit(gtk::ContentFit::Cover)
+        .build();
+    let room = gtk::Overlay::builder()
         .width_request(COVER)
         .height_request(COVER)
+        .valign(gtk::Align::Start)
         .build();
-    picture.add_css_class("cover");
+    room.add_css_class("cover");
+    room.add_overlay(&picture);
     let shown = picture.clone();
     later(
         move || gdk::Texture::from_filename(path),
@@ -108,7 +113,7 @@ fn cover(player: &Player) -> Option<gtk::Picture> {
             Err(error) => log::warn(format_args!("the cover can't be shown: {error}")),
         },
     );
-    Some(picture)
+    Some(room)
 }
 
 fn about(player: &Player) -> Row {
@@ -119,10 +124,17 @@ fn about(player: &Player) -> Row {
     let artists = player.artists.join(", ");
     let parts = [artists.as_str(), player.album.as_str()];
     let parts: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
-    let row = Row::note(&title, "").help(&parts.join("\n"));
-    let line = row.child().and_then(|column| column.first_child());
-    if let (Some(line), Some(cover)) = (line.and_downcast::<gtk::Box>(), cover(player)) {
-        line.prepend(&cover);
+    let row = Row::note(&title, "").help(&parts.join(", "));
+    top::dress(&row);
+    if let (Some(words), Some(cover)) = (row.child(), cover(player)) {
+        row.set_child(gtk::Widget::NONE);
+        words.set_hexpand(true);
+        words.set_valign(gtk::Align::Center);
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+        line.append(&cover);
+        line.append(&words);
+        row.set_child(Some(&line));
+        row.add_css_class("pictured");
     }
     row
 }
@@ -177,7 +189,7 @@ impl Media {
 
     fn show(&self, players: &[Player]) {
         let players = &players[..players.len().min(MOST)];
-        self.nothing.set_visible(players.is_empty());
+        self.title.set_visible(players.is_empty());
         let kept = {
             let cards = self.cards.borrow();
             let pairs = cards.iter().zip(players);
@@ -194,13 +206,16 @@ impl Media {
         let old = self.cards.take();
         let focused = old.iter().position(|card| card.control.has_focus());
         let mut cards = Vec::new();
-        for player in players {
+        for (at, player) in players.iter().enumerate() {
             let card = Card {
                 about: about(player),
                 control: self.controls(player),
                 shown: player.clone(),
             };
-            self.page.add(&card.about);
+            match self.title.page() {
+                Some(page) if at == 0 => page.add(&card.about),
+                _ => self.page.add(&card.about),
+            }
             self.page.add(&card.control);
             cards.push(card);
         }
@@ -209,8 +224,11 @@ impl Media {
             card.control.grab_focus();
         }
         for card in old {
-            self.page.remove(&card.about);
-            self.page.remove(&card.control);
+            for row in [&card.about, &card.control] {
+                if let Some(page) = row.page() {
+                    page.remove(row);
+                }
+            }
         }
         self.cards.replace(cards);
     }
@@ -218,14 +236,14 @@ impl Media {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
+    let help = "Music and videos show here while they play";
+    let title = top::title(&frame, &t("Nothing is playing", &[]));
+    let title = title.help(&t(help, &[]));
     let page = frame.page("media", &t("Playing", &[]), "");
-    let nothing = Row::note(&t("Nothing is playing", &[]), "");
-    nothing.set_visible(false);
-    page.add(&nothing);
     let media = Media {
         frame,
+        title,
         page,
-        nothing,
         cards: RefCell::default(),
         asked: Cell::new(false),
     };

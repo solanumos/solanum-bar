@@ -58,12 +58,24 @@ window.popup list.rows > row.head.lined {
   box-shadow: inset 0 -1px 0 0 var(--line);
 }
 
+window.popup list.rows > row.head.pictured label.help {
+  margin-bottom: 0;
+}
+
+window.popup list.rows > row.head.pictured {
+  padding-bottom: 16px;
+}
+
 window.popup box.hints {
   padding: 8px 16px;
 }
 
-window.popup picture.cover {
-  border: 1px solid var(--soft);
+window.popup overlay.cover {
+  box-shadow: inset 0 0 0 1px var(--soft);
+}
+
+window.popup overlay.cover > picture {
+  margin: 1px;
 }
 
 window.popup box.month {
