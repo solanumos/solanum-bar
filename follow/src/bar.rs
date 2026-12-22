@@ -1,13 +1,12 @@
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Duration;
 
-use bar_signals::takes;
 use solanum_common::paths;
 
 use crate::widget::{News, Widget};
@@ -42,6 +41,18 @@ fn reloading() -> bool {
     let now = read(PathBuf::from("/proc/uptime")).and_then(|text| hundredths(&text));
     told.zip(now)
         .is_some_and(|(told, now)| now < told + RELOADING)
+}
+
+fn takes(process: &Path, signal: libc::c_int) -> bool {
+    let status = fs::read_to_string(process.join("status")).unwrap_or_default();
+    let bit = 1u64 << (signal - 1);
+    status.lines().any(|line| {
+        let mask = line
+            .strip_prefix("SigBlk:")
+            .or_else(|| line.strip_prefix("SigCgt:"));
+        mask.and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok())
+            .is_some_and(|mask| mask & bit != 0)
+    })
 }
 
 fn ended(handle: &OwnedFd) {
