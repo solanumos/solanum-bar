@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -7,13 +7,13 @@ use solanum_common::bus::profiles::Profiles;
 use solanum_common::bus::upower::{Battery, Charge, History, Sample, Upower};
 use solanum_common::config::Conf;
 use solanum_common::look::gtk::prelude::*;
-use solanum_common::look::{self, Page, Row};
+use solanum_common::look::{self, Frame, Page, Row, gtk};
 use solanum_common::run::Limit;
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
 use crate::feed::{feed, follow, later};
-use crate::find::say;
+use crate::find::{say, typed};
 use crate::graph::{DAY, Graph, WEEK};
 use crate::shell::{SETTINGS, Shell, there};
 use crate::tool::words;
@@ -61,6 +61,8 @@ struct Shown {
 }
 
 struct Panel {
+    frame: Frame,
+    fresh: Cell<bool>,
     page: Page,
     above: Row,
     shown: RefCell<Vec<Shown>>,
@@ -226,6 +228,12 @@ impl Panel {
         if !news.mode.is_empty() && self.mode.value() != news.mode {
             self.mode.set(&news.mode);
         }
+        if self.mode.get_visible() && self.fresh.take() {
+            let search = typed::<gtk::SearchEntry>(self.frame.widget());
+            if search.is_none_or(|search| search.text().is_empty()) {
+                self.frame.go(&self.mode);
+            }
+        }
         let slowed = news.slowed.as_deref().map(|why| match why {
             "lap-detected" => t("Held back while it's on your lap", &[]),
             _ => t("Held back while it's hot", &[]),
@@ -329,6 +337,8 @@ pub fn build(shell: &Rc<Shell>) {
     acts(shell, &page);
     shell.more(&page, "power", "solanum-launcher");
     let panel = Panel {
+        frame,
+        fresh: Cell::new(true),
         page,
         above,
         shown: RefCell::default(),
