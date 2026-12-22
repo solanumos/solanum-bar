@@ -36,10 +36,9 @@ pub fn show() {
         return;
     };
     let warmth = format!("{}°", round(weather.temperature));
-    let text = format!("{warmth} {}", word(weather.code).to_uppercase());
     println!(
         "{}",
-        json!({"text": text, "alt": warmth, "tooltip": lines(&weather).join("\n")})
+        json!({"text": warmth, "alt": warmth, "tooltip": lines(&weather).join("\n")})
     );
 }
 
