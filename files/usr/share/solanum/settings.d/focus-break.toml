@@ -1,0 +1,15 @@
+[[row]]
+name = "focus.break"
+page = "focus"
+section = "Focus timer"
+after = "focus.minutes"
+label = "How long the break is"
+help = "From the next break"
+keywords = ["focus", "pomodoro", "timer", "break", "rest", "minutes"]
+kind = "slider"
+min = 5
+max = 30
+step = 5
+unit = "min"
+conf = "bar/focus.conf"
+key = "break"
