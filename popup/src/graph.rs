@@ -13,10 +13,22 @@ const COLUMNS: i32 = 102;
 const GAP: u64 = 4;
 const EVERY: i32 = 6;
 const MARKS: usize = 8;
-const LABEL: f64 = 34.0;
+const DOTS: i32 = 2;
+const TONES: [(Tone, &str); 3] = [
+    (Tone::Ground, "ground"),
+    (Tone::Quiet, "quiet"),
+    (Tone::Edge, "edge"),
+];
 
 pub const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 pub const WEEK: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tone {
+    Ground,
+    Quiet,
+    Edge,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Bar {
@@ -24,25 +36,42 @@ struct Bar {
     charging: bool,
 }
 
+impl Bar {
+    fn high(self) -> i32 {
+        ((i32::from(self.level) * ROWS + 50) / 100).max(1)
+    }
+}
+
 #[derive(Default)]
 struct Shown {
     bars: Vec<Option<Bar>>,
-    marks: Vec<f64>,
     limit: u8,
 }
 
 pub struct Graph {
     root: gtk::Box,
-    area: gtk::DrawingArea,
+    areas: [gtk::DrawingArea; 3],
     times: gtk::Fixed,
     shown: Rc<RefCell<Shown>>,
+}
+
+fn rising(levels: &[Option<f64>], at: usize) -> bool {
+    let now = levels[at];
+    let other = |level: &&Option<f64>| **level != now;
+    let before = levels[..at].iter().rev().find(other).copied().flatten();
+    let after = levels[at + 1..].iter().find(other).copied().flatten();
+    let fresh = at > 0 && levels[at - 1] != now;
+    match before.is_some() {
+        true => before < now && (fresh || after > now),
+        false => after > now,
+    }
 }
 
 fn bars(samples: &[Sample], now: u64, span: u64) -> Vec<Option<Bar>> {
     let columns = COLUMNS as u64;
     let (wide, start) = (span / columns, now.saturating_sub(span));
     let mut before: Option<(u64, f64)> = None;
-    let mut bars = Vec::new();
+    let mut levels = Vec::new();
     for column in 0..columns {
         let (from, to) = (start + column * wide, start + (column + 1) * wide);
         let inside = samples.iter().filter(|one| one.at >= from && one.at < to);
@@ -52,13 +81,16 @@ fn bars(samples: &[Sample], now: u64, span: u64) -> Vec<Option<Bar>> {
             (None, Some((at, value))) if to.saturating_sub(at) <= GAP * wide => Some((at, value)),
             _ => None,
         };
-        bars.push(seen.map(|(_, value)| Bar {
-            level: value.round().clamp(0.0, 100.0) as u8,
-            charging: before.is_some_and(|(_, last)| value > last),
-        }));
+        levels.push(seen.map(|(_, value)| value));
         before = seen;
     }
-    bars
+    let bar = |(at, level): (usize, &Option<f64>)| {
+        level.map(|level| Bar {
+            level: level.round().clamp(0.0, 100.0) as u8,
+            charging: rising(&levels, at),
+        })
+    };
+    levels.iter().enumerate().map(bar).collect()
 }
 
 fn first_mark(from: &glib::DateTime, days: bool) -> Option<glib::DateTime> {
@@ -93,57 +125,62 @@ fn marks(now: u64, span: u64) -> Vec<(f64, String)> {
     found
 }
 
-fn dots(cr: &cairo::Context, row: i32, every: usize) {
-    for x in (0..COLUMNS).step_by(every) {
-        square(cr, x, row);
+impl Shown {
+    fn lit(&self, tone: Tone, x: i32, up: i32) -> bool {
+        let bar = usize::try_from(x).ok().and_then(|x| self.bars.get(x));
+        let bar = bar.copied().flatten();
+        let (high, charging) = bar.map_or((0, false), |bar| (bar.high(), bar.charging));
+        let filled = up + 1 < high;
+        let limit = i32::from(self.limit) * ROWS / 100;
+        let dotted = (1..ROWS).contains(&limit) && up + 1 == limit && x % DOTS == 0;
+        match tone {
+            Tone::Ground => filled && !charging,
+            Tone::Quiet => (filled && charging) != dotted,
+            Tone::Edge => up + 1 == high,
+        }
     }
-}
 
-fn square(cr: &cairo::Context, x: i32, up: i32) {
-    let (left, top) = (x * UNIT, (ROWS - 1 - up) * UNIT);
-    cr.rectangle(left.into(), top.into(), UNIT.into(), UNIT.into());
-}
-
-fn paint(area: &gtk::DrawingArea, cr: &cairo::Context, shown: &Shown) {
-    let colour = area.color();
-    let parts = [colour.red(), colour.green(), colour.blue()].map(f64::from);
-    cr.set_source_rgba(parts[0], parts[1], parts[2], 0.35);
-    dots(cr, ROWS - 1, 4);
-    dots(cr, ROWS / 2, 4);
-    if (1..100).contains(&shown.limit) {
-        dots(cr, i32::from(shown.limit) * ROWS / 100 - 1, 2);
+    fn paint(&self, tone: Tone, area: &gtk::DrawingArea, cr: &cairo::Context) {
+        let colour = area.color();
+        let parts = [colour.red(), colour.green(), colour.blue()].map(f64::from);
+        cr.set_source_rgb(parts[0], parts[1], parts[2]);
+        for (x, up) in (0..COLUMNS).flat_map(|x| (0..ROWS).map(move |up| (x, up))) {
+            if self.lit(tone, x, up) {
+                let (left, top) = (x * UNIT, (ROWS - 1 - up) * UNIT);
+                cr.rectangle(left.into(), top.into(), UNIT.into(), UNIT.into());
+            }
+        }
+        if tone == Tone::Quiet {
+            let (wide, high) = (COLUMNS * UNIT, ROWS * UNIT);
+            cr.rectangle(0.0, f64::from(high - 1), wide.into(), 1.0);
+        }
+        let _ = cr.fill();
     }
-    for mark in &shown.marks {
-        let x = (mark * f64::from(COLUMNS)) as i32;
-        (0..ROWS).step_by(4).for_each(|up| square(cr, x, up));
-    }
-    let _ = cr.fill();
-    cr.set_source_rgb(parts[0], parts[1], parts[2]);
-    for (x, bar) in (0..).zip(&shown.bars) {
-        let Some(bar) = bar else {
-            continue;
-        };
-        let high = ((i32::from(bar.level) * ROWS + 50) / 100).max(1);
-        let lit = |up: &i32| !bar.charging || *up == high - 1 || (x + up) % 2 == 0;
-        (0..high).filter(lit).for_each(|up| square(cr, x, up));
-    }
-    let _ = cr.fill();
 }
 
 impl Graph {
     pub fn below(row: &Row) -> Graph {
-        let area = gtk::DrawingArea::builder()
-            .content_width(COLUMNS * UNIT)
-            .content_height(ROWS * UNIT)
-            .halign(gtk::Align::Start)
-            .build();
-        area.add_css_class("graph");
         let shown: Rc<RefCell<Shown>> = Rc::default();
-        let drawn = shown.clone();
-        area.set_draw_func(move |area, cr, _, _| paint(area, cr, &drawn.borrow()));
+        let areas = TONES.map(|(tone, class)| {
+            let area = gtk::DrawingArea::builder()
+                .content_width(COLUMNS * UNIT)
+                .content_height(ROWS * UNIT)
+                .build();
+            area.add_css_class(class);
+            let drawn = shown.clone();
+            area.set_draw_func(move |area, cr, _, _| drawn.borrow().paint(tone, area, cr));
+            area
+        });
+        let layers = gtk::Overlay::new();
+        layers.add_css_class("graph");
+        layers.set_halign(gtk::Align::Start);
+        layers.set_child(Some(&areas[0]));
+        for area in &areas[1..] {
+            layers.add_overlay(area);
+        }
         let times = gtk::Fixed::new();
         let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        root.append(&area);
+        root.append(&layers);
         root.append(&times);
         root.set_visible(false);
         if let Some(column) = row.child().and_downcast::<gtk::Box>() {
@@ -151,13 +188,25 @@ impl Graph {
         }
         Graph {
             root,
-            area,
+            areas,
             times,
             shown,
         }
     }
 
-    pub fn draw(&self, samples: &[Sample], span: Duration, limit: u8) {
+    pub fn limit(&self, limit: u8) {
+        if std::mem::replace(&mut self.shown.borrow_mut().limit, limit) != limit {
+            self.redraw();
+        }
+    }
+
+    fn redraw(&self) {
+        for area in &self.areas {
+            area.queue_draw();
+        }
+    }
+
+    pub fn draw(&self, samples: &[Sample], span: Duration) {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let (now, span) = (now.unwrap_or_default().as_secs(), span.as_secs());
         let bars = bars(samples, now, span);
@@ -165,19 +214,16 @@ impl Graph {
         while let Some(old) = self.times.first_child() {
             self.times.remove(&old);
         }
-        let marks = marks(now, span);
         let wide = f64::from(COLUMNS * UNIT);
-        for (at, words) in &marks {
-            let label = gtk::Label::new(Some(words));
+        for (at, words) in marks(now, span) {
+            let label = gtk::Label::new(Some(&words));
             label.add_css_class("time");
-            let left = (at * wide - LABEL / 2.0).clamp(0.0, wide - LABEL);
-            self.times.put(&label, left, 0.0);
+            self.times.put(&label, 0.0, 0.0);
+            let room = f64::from(label.measure(gtk::Orientation::Horizontal, -1).1);
+            let left = (at * wide - room / 2.0).clamp(0.0, (wide - room).max(0.0));
+            self.times.move_(&label, left.round(), 0.0);
         }
-        self.shown.replace(Shown {
-            bars,
-            marks: marks.into_iter().map(|(at, _)| at).collect(),
-            limit,
-        });
-        self.area.queue_draw();
+        self.shown.borrow_mut().bars = bars;
+        self.redraw();
     }
 }

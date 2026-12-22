@@ -203,18 +203,25 @@ impl Panel {
         let Some((span, past)) = &news.past else {
             return;
         };
+        for (one, samples) in self.shown.borrow().iter().zip(past) {
+            one.graph.draw(samples, *span);
+        }
+    }
+
+    fn mark(&self) {
         let limit = match self.limit.get_visible() {
             true => self.limit.value().parse().unwrap_or(0),
             false => 0,
         };
-        for (one, samples) in self.shown.borrow().iter().zip(past) {
-            one.graph.draw(samples, *span, limit);
+        for one in self.shown.borrow().iter() {
+            one.graph.limit(limit);
         }
     }
 
     fn show(&self, news: &News) {
         self.batteries(&news.batteries);
         self.graphs(news);
+        self.mark();
         self.mode.set_visible(!news.modes.is_empty());
         if *self.modes.borrow() != news.modes {
             let words = MODES.map(|(value, word)| (value, t(word, &[])));
@@ -241,12 +248,12 @@ impl Panel {
         self.mode.clone().help(&slowed.unwrap_or_default());
     }
 
-    fn limits(&self) {
+    fn limits(self: &Rc<Self>) {
         self.limit.set_visible(false);
         if !there(SETTINGS) {
             return;
         }
-        let row = self.limit.clone();
+        let panel = self.clone();
         later(
             || {
                 let output = Limit::secs(ASKING)
@@ -257,8 +264,9 @@ impl Panel {
             },
             move |now| {
                 if let Some(now) = now {
-                    row.set(&now);
-                    row.set_visible(true);
+                    panel.limit.set(&now);
+                    panel.limit.set_visible(true);
+                    panel.mark();
                 }
             },
         );
@@ -318,11 +326,26 @@ pub fn build(shell: &Rc<Shell>) {
         .map(|(limit, word)| (*limit, word.as_str()))
         .collect();
     let limit = Row::choice(&t("Stop charging at", &[]), &limits, "100");
-    let own = limit.downgrade();
-    let limit = limit.on_change(move |value| {
-        if let Some(row) = own.upgrade() {
+    page.add(&limit);
+    page.heading(&t("This computer", &[]));
+    acts(shell, &page);
+    shell.more(&page, "power", "solanum-launcher");
+    let panel = Rc::new(Panel {
+        frame,
+        fresh: Cell::new(true),
+        page,
+        above,
+        shown: RefCell::default(),
+        mode,
+        modes: RefCell::default(),
+        limit: limit.clone(),
+    });
+    let own = Rc::downgrade(&panel);
+    limit.on_change(move |value| {
+        if let Some(panel) = own.upgrade() {
+            panel.mark();
             let args = words(&["set", LIMIT, value]);
-            set(&row, move || {
+            set(&panel.limit, move || {
                 let output = Limit::secs(PASSWORD)
                     .capture(SETTINGS, &args)
                     .map_err(|error| error.to_string())?;
@@ -332,20 +355,6 @@ pub fn build(shell: &Rc<Shell>) {
             });
         }
     });
-    page.add(&limit);
-    page.heading(&t("This computer", &[]));
-    acts(shell, &page);
-    shell.more(&page, "power", "solanum-launcher");
-    let panel = Panel {
-        frame,
-        fresh: Cell::new(true),
-        page,
-        above,
-        shown: RefCell::default(),
-        mode,
-        modes: RefCell::default(),
-        limit,
-    };
     panel.limits();
     feed(
         |teller| {
