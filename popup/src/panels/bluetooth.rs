@@ -177,7 +177,9 @@ impl Panel {
         self.items.show(&items);
         self.news.replace(news);
         if !self.asked.replace(true) {
-            self.toggle.grab_focus();
+            let other = if on { &self.look } else { &self.toggle };
+            let first = self.items.first();
+            first.unwrap_or_else(|| other.clone()).grab_focus();
         }
     }
 

@@ -44,6 +44,7 @@ pub struct Panel {
     news: RefCell<News>,
     order: RefCell<Vec<String>>,
     asked: Cell<bool>,
+    waiting: Cell<bool>,
 }
 
 fn why(error: &io::Error) -> String {
@@ -202,12 +203,15 @@ impl Panel {
             }
         }
         self.air.show(&items);
+        let looking = news.on && news.wifi.is_some() && items.is_empty();
         let cables: Vec<Item> = news.cables.iter().map(|one| news.cable(one)).collect();
         self.cables.show(&cables);
         drop(order);
         self.news.replace(news);
-        if !self.asked.replace(true) {
-            self.toggle.grab_focus();
+        let (new, waited) = (!self.asked.replace(true), self.waiting.replace(looking));
+        if new || (waited && !looking && self.toggle.has_focus()) {
+            let first = self.air.first();
+            first.unwrap_or_else(|| self.toggle.clone()).grab_focus();
         }
     }
 
@@ -334,6 +338,7 @@ pub fn build(shell: &Rc<Shell>) {
             news: RefCell::default(),
             order: RefCell::default(),
             asked: Cell::new(false),
+            waiting: Cell::new(false),
         }
     });
     let weak = Rc::downgrade(&panel);
