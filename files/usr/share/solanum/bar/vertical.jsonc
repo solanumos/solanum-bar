@@ -6,50 +6,60 @@
   "modules-center": ["mpris", "clock", "custom/focus"],
   "modules-right": ["custom/recording", "privacy", "idle_inhibitor", "custom/weather", "tray", "network", "custom/vpn", "bluetooth", "custom/phone", "pulseaudio", "backlight", "battery", "sway/language", "custom/accessibility", "custom/notifications"],
   "mpris": {
-    "format": "PLAY",
-    "format-paused": "PAUSE"
+    "format": "PLAYS",
+    "format-paused": "PAUSED"
   },
   "clock": {
-    "format": "{:%H\n%M}"
+    "format": "{:%H\n%M}",
+    "justify": "center"
   },
   "custom/focus": {
-    "format": "{alt}"
+    "format": "{alt}",
+    "justify": "center"
   },
   "idle_inhibitor": {
     "format-icons": {
-      "activated": "■\nAWAKE",
-      "deactivated": "□\nAWAKE"
-    }
+      "activated": "■\nSTAY\nAWAKE",
+      "deactivated": "□\nSTAY\nAWAKE"
+    },
+    "justify": "center"
   },
   "network": {
-    "format-disconnected": "NO NET",
-    "format-disabled": "NET\nOFF"
+    "format-disconnected": "NO\nNET",
+    "format-disabled": "NET\nOFF",
+    "justify": "center"
   },
   "custom/vpn": {
-    "format": "{alt}"
+    "format": "{alt}",
+    "justify": "center"
   },
   "custom/phone": {
-    "format": "{alt}"
+    "format": "{alt}",
+    "justify": "center"
   },
   "custom/weather": {
     "format": "{alt}"
   },
   "pulseaudio": {
-    "format": "VOL\n{volume}",
-    "format-muted": "VOL\nMUTE"
+    "format": "VOL\n{volume}%",
+    "format-muted": "VOL\nMUTE",
+    "justify": "center"
   },
   "backlight": {
-    "format": "LIGHT\n{percent}"
+    "format": "LIGHT\n{percent}%",
+    "justify": "center"
   },
   "battery": {
-    "format": "BAT\n{capacity}",
-    "format-charging": "CHG\n{capacity}",
-    "format-plugged": "AC\n{capacity}",
+    "format": "BAT\n{capacity}%",
+    "format-charging": "CHARGE\n{capacity}%",
+    "format-plugged": "PLUG\n{capacity}%",
     "format-full": "BAT\nFULL",
-    "format-warning": "▒ BAT\n{capacity}",
-    "format-critical": "╱╱ BAT\n{capacity}"
+    "format-warning": "▒ BAT\n{capacity}%",
+    "format-critical": "╱╱ BAT\n{capacity}%",
+    "justify": "center"
   },
   "custom/notifications": {
-    "format": "{alt}"
+    "format": "{alt}",
+    "justify": "center"
   }
 }
