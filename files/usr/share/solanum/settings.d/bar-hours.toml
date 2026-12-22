@@ -1,0 +1,21 @@
+[[row]]
+name = "bar.side-hours"
+page = "bar"
+section = "Bar"
+after = "bar.layout"
+label = "12 or 24 hours at the side"
+help = "How the clock tells the time in a bar down the left side"
+keywords = ["12-hour", "24-hour", "am", "pm", "clock", "time format", "vertical"]
+kind = "choice"
+reload = ["bar"]
+when = ["bar.layout=vertical"]
+
+[[row.choice]]
+value = "24h"
+label = "24 hours, 15:30"
+
+[[row.choice]]
+value = "12h"
+label = "12 hours, 03:30 PM"
+link = "bar/side/clock.jsonc"
+to = "/usr/share/solanum/bar/side/12h.jsonc"
