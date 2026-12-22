@@ -9,7 +9,7 @@ use solanum_common::look::gtk::{self, cairo, glib};
 
 const UNIT: i32 = 4;
 const ROWS: i32 = 16;
-const COLUMNS: i32 = 104;
+const COLUMNS: i32 = 102;
 const GAP: u64 = 4;
 const EVERY: i32 = 6;
 const MARKS: usize = 8;
