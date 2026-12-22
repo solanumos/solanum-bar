@@ -54,6 +54,12 @@ pub fn switch(frame: &Frame, words: &str, what: &str) -> Row {
     row
 }
 
+pub fn tell(row: &Row, words: &str) {
+    if !row.has_css_class("critical") {
+        row.clone().help(words);
+    }
+}
+
 pub fn works(row: &Row, works: bool) {
     if let Some(control) = classed::<gtk::Box>(row, "control") {
         control.set_visible(works);

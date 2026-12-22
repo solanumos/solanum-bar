@@ -159,7 +159,7 @@ impl Panel {
         let adapter = news.adapter.clone();
         let on = adapter.as_ref().is_some_and(|adapter| adapter.powered);
         let looking = adapter.as_ref().is_some_and(|one| one.discovering);
-        self.toggle.clone().help(&self.words(&news));
+        top::tell(&self.toggle, &self.words(&news));
         self.toggle.set(if on { "yes" } else { "no" });
         top::works(&self.toggle, adapter.is_some());
         for row in &self.own {

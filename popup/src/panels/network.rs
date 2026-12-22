@@ -179,7 +179,7 @@ impl Panel {
     }
 
     fn show(&self, news: News) {
-        self.toggle.clone().help(&self.words(&news));
+        top::tell(&self.toggle, &self.words(&news));
         self.toggle.set(if news.on { "yes" } else { "no" });
         top::works(&self.toggle, news.wifi.is_some());
         self.hidden
@@ -295,7 +295,10 @@ fn switch(value: &str, row: &Row) {
         move || manager(|nm| nm.set_wifi(on)),
         move |done| match done {
             Ok(()) => row.status(None),
-            Err(why) => say(&row, Some(Status::Fail), &why),
+            Err(why) => {
+                row.set(if on { "no" } else { "yes" });
+                say(&row, Some(Status::Fail), &why);
+            }
         },
     );
 }
