@@ -265,7 +265,7 @@ impl Shell {
     }
 
     pub fn frame(&self) -> Frame {
-        let frame = Frame::without_sidebar();
+        let frame = Frame::for_panel();
         self.fit(&frame);
         self.from
             .borrow_mut()
