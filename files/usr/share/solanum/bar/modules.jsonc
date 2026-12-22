@@ -51,16 +51,16 @@
     "spacing": 8
   },
   "cpu": {
-    "format": "CPU {usage}",
-    "format-critical": "╱╱ CPU {usage}",
+    "format": "CPU {usage}%",
+    "format-critical": "╱╱ CPU {usage}%",
     "states": {
       "critical": 85
     },
     "on-click": "x-terminal-emulator -e top"
   },
   "memory": {
-    "format": "MEM {percentage}",
-    "format-critical": "╱╱ MEM {percentage}",
+    "format": "MEM {percentage}%",
+    "format-critical": "╱╱ MEM {percentage}%",
     "states": {
       "critical": 90
     },
@@ -76,7 +76,7 @@
     "tooltip-format": "{temperatureC} °C"
   },
   "network": {
-    "format-wifi": "WIFI",
+    "format-wifi": "WI-FI",
     "format-ethernet": "WIRED",
     "format-linked": "WIRED",
     "format-disconnected": "OFFLINE",
@@ -100,7 +100,7 @@
     "on-click-right": "blueman-manager"
   },
   "pulseaudio": {
-    "format": "VOL {volume}",
+    "format": "VOL {volume}%",
     "format-muted": "VOL MUTE",
     "scroll-step": 5,
     "max-volume": 100,
@@ -110,18 +110,18 @@
     "on-click-right": "pavucontrol"
   },
   "backlight": {
-    "format": "LIGHT {percent}",
+    "format": "LIGHT {percent}%",
     "scroll-step": 5,
     "tooltip": false,
     "on-click": "solanum-popup light"
   },
   "battery": {
-    "format": "BAT {capacity}",
-    "format-charging": "CHG {capacity}",
-    "format-plugged": "AC {capacity}",
+    "format": "BAT {capacity}%",
+    "format-charging": "CHARGING {capacity}%",
+    "format-plugged": "PLUGGED {capacity}%",
     "format-full": "BAT FULL",
-    "format-warning": "▒ BAT {capacity}",
-    "format-critical": "╱╱ BAT {capacity}",
+    "format-warning": "▒ BAT {capacity}%",
+    "format-critical": "╱╱ BAT {capacity}%",
     "states": {
       "warning": 30,
       "critical": 15
@@ -147,11 +147,11 @@
   "idle_inhibitor": {
     "format": "{icon}",
     "format-icons": {
-      "activated": "■ AWAKE",
-      "deactivated": "□ AWAKE"
+      "activated": "■ STAY AWAKE",
+      "deactivated": "□ STAY AWAKE"
     },
-    "tooltip-format-activated": "Staying awake until you click again",
-    "tooltip-format-deactivated": "Click to stay awake"
+    "tooltip-format-activated": "The screen stays on until you turn this off",
+    "tooltip-format-deactivated": "Keeps the screen on while it's marked"
   },
   "sway/scratchpad": {
     "format": "HIDDEN {count}",
