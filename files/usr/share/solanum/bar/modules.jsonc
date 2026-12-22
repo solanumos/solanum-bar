@@ -23,17 +23,7 @@
   },
   "clock": {
     "format": "{:%a %d %b  %H:%M}",
-    "tooltip-format": "{calendar}",
-    "calendar": {
-      "mode": "month",
-      "format": {
-        "today": "<b><u>{}</u></b>"
-      }
-    },
-    "actions": {
-      "on-scroll-up": "shift_down",
-      "on-scroll-down": "shift_up"
-    },
+    "tooltip": false,
     "on-click": "solanum-popup calendar"
   },
   "mpris": {
