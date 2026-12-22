@@ -32,8 +32,13 @@ fn main() -> ExitCode {
         eprintln!("usage: follow PID");
         return ExitCode::from(2);
     };
-    let Ok(bar) = Bar::of(pid) else {
-        return ExitCode::SUCCESS;
+    let bar = match Bar::of(pid) {
+        Ok(bar) => bar,
+        Err(error) if error.raw_os_error() == Some(libc::ESRCH) => return ExitCode::SUCCESS,
+        Err(error) => {
+            log::error(format_args!("the bar can't be followed: {error}"));
+            return ExitCode::FAILURE;
+        }
     };
     match follow(bar) {
         Ok(true) => ExitCode::SUCCESS,
