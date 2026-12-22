@@ -111,7 +111,7 @@ impl Items {
         let notes = self.notes.borrow();
         let note = notes.get(&item.id);
         let help = note.map_or(item.help.as_str(), |(_, words)| words.as_str());
-        let row = row.clone().whose(&item.word);
+        let row = row.clone().tag(&item.word);
         say(&row, note.map(|(status, _)| *status), help);
     }
 

@@ -218,11 +218,11 @@ impl Panel {
             one.app = app.clone();
             one.level.show(i32::try_from(app.percent).unwrap_or(100));
             let word = if app.muted {
-                t("muted", &[])
+                t("Muted", &[])
             } else {
                 String::new()
             };
-            one.level.row.clone().whose(&word);
+            one.level.row.clone().tag(&word);
             after.push(one);
         }
         for one in before {
