@@ -1,7 +1,11 @@
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use solanum_common::words::t;
+use solanum_common::{fs, paths};
 
+const SIDE: &str = "vertical.jsonc";
+const MOST: u64 = 64 << 10;
 const WEEK: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 pub fn now() -> i64 {
@@ -33,9 +37,34 @@ pub fn date(date: &str) -> bool {
     split(date).is_some()
 }
 
+fn beside(config: &Path) -> bool {
+    match std::fs::read_link(config) {
+        Ok(target) => target.ends_with(SIDE),
+        Err(_) => fs::read_text(config, MOST).is_ok_and(|text| text.contains(SIDE)),
+    }
+}
+
+pub fn half() -> bool {
+    let bar = paths::yours("bar");
+    let file = match beside(&bar.join("config.jsonc")) {
+        true => "side/clock.jsonc",
+        false => "options/clock.jsonc",
+    };
+    fs::read_text(&bar.join(file), MOST).is_ok_and(|text| text.contains("%I"))
+}
+
+pub fn told(hour: i32, minute: i32, half: bool) -> String {
+    if !half {
+        return format!("{hour:02}:{minute:02}");
+    }
+    let shown = (hour + 11) % 12 + 1;
+    let part = if hour < 12 { "AM" } else { "PM" };
+    format!("{shown}:{minute:02} {}", t(part, &[]))
+}
+
 pub fn clock(at: i64) -> String {
     let parts = local(at);
-    format!("{:02}:{:02}", parts.tm_hour, parts.tm_min)
+    told(parts.tm_hour, parts.tm_min, half())
 }
 
 pub fn day(date: &str) -> String {

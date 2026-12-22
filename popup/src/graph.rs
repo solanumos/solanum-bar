@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use bar_forecast::{half, told};
 use solanum_common::bus::upower::Sample;
 use solanum_common::look::Row;
 use solanum_common::look::gtk::prelude::*;
@@ -102,8 +103,14 @@ fn first_mark(from: &glib::DateTime, days: bool) -> Option<glib::DateTime> {
     }
 }
 
+fn hour(time: &glib::DateTime, half: bool) -> String {
+    let shown = told(time.hour(), time.minute(), half);
+    shown.replace(":00 ", " ")
+}
+
 fn marks(now: u64, span: u64) -> Vec<(f64, String)> {
     let days = span > DAY.as_secs();
+    let half = half();
     let start = now.saturating_sub(span);
     let from = i64::try_from(start).ok();
     let from = from.and_then(|from| glib::DateTime::from_unix_local(from).ok());
@@ -115,8 +122,11 @@ fn marks(now: u64, span: u64) -> Vec<(f64, String)> {
             break;
         }
         let part = seconds.saturating_sub(start) as f64 / span as f64;
-        let label = time.format(if days { "%a" } else { "%H:%M" });
-        found.push((part, label.unwrap_or_default().to_string()));
+        let label = match days {
+            true => time.format("%a").unwrap_or_default().to_string(),
+            false => hour(&time, half),
+        };
+        found.push((part, label));
         at = match days {
             true => time.add_days(1).ok(),
             false => time.add_hours(EVERY).ok(),

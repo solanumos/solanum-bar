@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
+use bar_forecast::{half, told};
 use solanum_common::config::Conf;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, gdk, glib};
@@ -231,13 +232,18 @@ impl Calendar {
                 false => self.go(fresh),
             }
         }
+        let half = half();
         for (row, (_, zone)) in self.places.iter().zip(&self.look.zones) {
             let there = zone
                 .as_ref()
                 .and_then(|zone| glib::DateTime::now(zone).ok());
-            let there = there.and_then(|there| there.format("%a %H:%M").ok());
+            let there = there.and_then(|there| {
+                let day = there.format("%a").ok()?;
+                let time = told(there.hour(), there.minute(), half);
+                Some(format!("{day} {time}"))
+            });
             let unknown = t("isn't a time zone", &[]);
-            row.set(there.as_ref().map_or(&unknown, |there| there.as_str()));
+            row.set(there.as_ref().unwrap_or(&unknown));
         }
     }
 }
