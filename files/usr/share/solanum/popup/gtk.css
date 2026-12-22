@@ -8,10 +8,6 @@ window.popup box.content > entry {
   margin: 16px 16px 0;
 }
 
-window.popup box.content > label.title {
-  margin: 16px 16px 0;
-}
-
 window.popup box.sections {
   padding: 0 0 8px;
 }
@@ -25,17 +21,33 @@ window.popup list.rows > label.heading {
   padding: 16px 16px 4px;
 }
 
-window.popup box.inner box.sections > box > label.heading {
-  padding: 0;
-  font-size: 0;
-}
-
 window.popup list.rows > row {
   padding: 8px 16px;
 }
 
 window.popup list.rows > row:last-child:not(:focus-within) {
   box-shadow: none;
+}
+
+window.popup list.rows > row:not(.activatable):hover {
+  background-color: transparent;
+}
+
+window.popup list.rows > row.head {
+  padding: 16px 16px 8px;
+  box-shadow: none;
+}
+
+window.popup list.rows > row.head label.label {
+  font-weight: 400;
+}
+
+window.popup list.rows > row.head label.help {
+  margin-top: 4px;
+}
+
+window.popup list.rows > row.head:not(.activatable) label.help {
+  margin-bottom: 8px;
 }
 
 window.popup box.hints {

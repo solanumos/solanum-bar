@@ -12,6 +12,7 @@ use crate::feed::feed;
 use crate::level::Level;
 use crate::shell::{SETTINGS, Shell, there};
 use crate::tool::{keep, words};
+use crate::top;
 
 const PROGRAM: &str = "brightnessctl";
 const SCREEN: &[&str] = &["-c", "backlight"];
@@ -37,7 +38,7 @@ struct News {
 
 struct Panel {
     page: Page,
-    nothing: Row,
+    title: Row,
     screen: RefCell<Option<Rc<Level>>>,
     keys: RefCell<Option<Row>>,
     night: Row,
@@ -150,8 +151,11 @@ impl Panel {
     fn show(&self, news: &News) {
         self.show_screen(news.screen);
         self.show_keys(news.keys);
-        self.nothing
-            .set_visible(news.screen.is_none() && news.keys.is_none());
+        let nothing = match (news.screen, news.keys) {
+            (None, None) => t("There's no light to change here", &[]),
+            _ => String::new(),
+        };
+        self.title.clone().help(&nothing);
         self.night.set_visible(news.night.is_some());
         if let Some(on) = news.night {
             self.night.set(if on { "yes" } else { "no" });
@@ -165,10 +169,9 @@ impl Panel {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("light", &t("Brightness", &[]), "");
-    let nothing = Row::note(&t("There's no light to change here", &[]), "");
-    nothing.set_visible(false);
-    page.add(&nothing);
+    let words_of = t("Brightness", &[]);
+    let title = top::title(&frame, &words_of);
+    let page = frame.page("light", &words_of, "");
     let help = "Warmer colours on every screen, easier on the eyes at night";
     let night_row = Row::toggle(&t("Night light", &[]), false).help(&t(help, &[]));
     let own = night_row.downgrade();
@@ -182,7 +185,7 @@ pub fn build(shell: &Rc<Shell>) {
     shell.more(&page, "display", "wdisplays");
     let panel = Panel {
         page,
-        nothing,
+        title,
         screen: RefCell::default(),
         keys: RefCell::default(),
         night: night_row,

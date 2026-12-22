@@ -11,6 +11,7 @@ use crate::level::Level;
 use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, lean};
 use crate::shell::Shell;
 use crate::tool::{keep, words};
+use crate::top;
 
 struct Side {
     volume: Rc<Level>,
@@ -31,6 +32,7 @@ struct Playing {
 struct Panel {
     shell: Rc<Shell>,
     frame: Frame,
+    title: Row,
     out: Side,
     into: Side,
     page: Page,
@@ -277,14 +279,14 @@ impl Panel {
         let sound = match sound {
             Ok(sound) => sound,
             Err(why) => {
+                self.title.clone().help(&why);
                 self.out.show(&[]);
-                self.out.none.clone().help(&why);
                 self.into.show(&[]);
                 self.show_apps(&[]);
                 return;
             }
         };
-        self.out.none.clone().help("");
+        self.title.clone().help("");
         self.out.show(&sound.outputs);
         self.into.show(&sound.inputs);
         self.show_apps(&sound.apps);
@@ -295,7 +297,9 @@ impl Panel {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("sound", &t("Sound", &[]), "");
+    let words = t("Sound", &[]);
+    let title = top::title(&frame, &words);
+    let page = frame.page("sound", &words, "");
     let out = Side::new(&page, Way::Out);
     let playing = Shell::section(&page, &t("Apps", &[]));
     page.heading(&t("Microphone", &[]));
@@ -305,6 +309,7 @@ pub fn build(shell: &Rc<Shell>) {
     let panel = Rc::new(Panel {
         shell: shell.clone(),
         frame,
+        title,
         out,
         into,
         page,

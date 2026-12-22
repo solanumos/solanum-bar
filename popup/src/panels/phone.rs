@@ -15,6 +15,7 @@ use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
 use crate::tool::{json, keep, run, words};
+use crate::top;
 
 const PHONE: &str = "solanum-phone";
 const TRUST: &str = "solanum-trust";
@@ -44,7 +45,7 @@ struct News {
 
 struct Panel {
     shell: Rc<Shell>,
-    state: Row,
+    title: Row,
     get: Row,
     trust: Row,
     items: Rc<Items>,
@@ -162,9 +163,7 @@ impl Panel {
     }
 
     fn show(&self, news: News) {
-        let state = self.words(&news);
-        self.state.set_visible(!state.is_empty());
-        say(&self.state, None, &state);
+        say(&self.title, None, &self.words(&news));
         self.get.set_visible(!news.installed && there(STORE));
         if news.installed && !news.running && !self.woken.replace(true) {
             later(|| run(PHONE, &words(&["wake"]), None), |_| {});
@@ -280,10 +279,10 @@ fn act(page: &Page, label: &str, args: &[&str]) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("phone", &t("Phone", &[]), "");
-    let state = Row::note(&t("Phones", &[]), "");
-    state.set_visible(false);
-    page.add(&state);
+    let words_of = t("Phones", &[]);
+    let title = top::title(&frame, &words_of);
+    let page = frame.page("phone", &words_of, "");
+    let above = Shell::section(&page, "");
     let weak = shell.weak();
     let get = Row::button(&t("Get KDE Connect", &[]), "");
     let get = get.on_change(move |_| {
@@ -307,12 +306,12 @@ pub fn build(shell: &Rc<Shell>) {
         let pressed = weak.clone();
         Panel {
             shell: shell.clone(),
-            items: Items::new(&frame, &page, &state, move |id, act| {
+            items: Items::new(&frame, &page, &above, move |id, act| {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(id, act);
                 }
             }),
-            state,
+            title,
             get,
             trust,
             phones: RefCell::default(),

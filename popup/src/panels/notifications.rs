@@ -14,6 +14,7 @@ use solanum_common::words::t;
 use crate::feed::{feed, follow, later};
 use crate::items::{Item, Items};
 use crate::shell::Shell;
+use crate::top;
 
 const DUNSTCTL: &str = "dunstctl";
 const QUIET: &str = "do-not-disturb";
@@ -133,7 +134,9 @@ fn dismiss(id: &str) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("notifications", &t("Notifications", &[]), "");
+    let words = t("Notifications", &[]);
+    let title = top::title(&frame, &words);
+    let page = frame.page("notifications", &words, "");
     let disturb = Row::toggle(&t("Do not disturb", &[]), false).on_change(|value| {
         let word = if value == "yes" { "enable" } else { "disable" };
         later(move || command(&["rule", QUIET, word]), |_| {});
@@ -169,7 +172,7 @@ pub fn build(shell: &Rc<Shell>) {
                 (Some(_), 0) => t("There are no notifications", &[]),
                 (Some(_), _) => String::new(),
             };
-            let disturb = disturb.clone().help(&help);
+            title.clone().help(&help);
             disturb.set(match news.quiet {
                 Some(true) => "yes",
                 _ => "no",

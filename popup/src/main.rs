@@ -13,6 +13,7 @@ mod pulse;
 mod renderer;
 mod shell;
 mod tool;
+mod top;
 
 use std::cell::RefCell;
 use std::os::unix::process::CommandExt;

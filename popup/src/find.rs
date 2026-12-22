@@ -1,6 +1,6 @@
 use solanum_common::look::Row;
+use solanum_common::look::gtk;
 use solanum_common::look::gtk::prelude::*;
-use solanum_common::look::gtk::{self, pango};
 use solanum_common::status::Status;
 
 fn children(widget: &gtk::Widget) -> impl Iterator<Item = gtk::Widget> {
@@ -35,16 +35,7 @@ pub fn labels(widget: &impl IsA<gtk::Widget>, act: &impl Fn(&gtk::Label)) {
 }
 
 pub fn say(row: &Row, status: Option<Status>, words: &str) {
-    let row = row.clone().help(words);
-    labels(&row, &|label| {
-        if label.has_css_class("help") {
-            label.set_wrap_mode(pango::WrapMode::WordChar);
-        }
-        if label.has_css_class("word") {
-            label.set_wrap(false);
-        }
-    });
-    row.status(status);
+    row.clone().help(words).status(status);
 }
 
 pub fn type_at_once(search: &gtk::SearchEntry) {

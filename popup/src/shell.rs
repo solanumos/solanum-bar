@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use solanum_common::log;
 use solanum_common::look::gtk::prelude::*;
-use solanum_common::look::gtk::{self, cairo, glib};
+use solanum_common::look::gtk::{self, cairo, gdk, glib};
 use solanum_common::look::layer_shell::{KeyboardMode, LayerShell};
 use solanum_common::look::{self, Frame, Layer, Page, Row};
 use solanum_common::sway::Sway;
@@ -13,7 +13,7 @@ use solanum_common::words::t;
 use crate::feed::{later, working};
 use crate::find::{classed, type_at_once, typed};
 use crate::place::{Room, WIDTH};
-use crate::renderer;
+use crate::{renderer, top};
 
 const PATIENCE: Duration = Duration::from_millis(250);
 const DRAWN: u32 = 3;
@@ -125,6 +125,16 @@ impl Shell {
             }
         });
         self.window.add_controller(click);
+        let keys = gtk::EventControllerKey::new();
+        let weak = self.weak();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            let shell = weak.upgrade().filter(|_| key == gdk::Key::Escape);
+            if let Some(shell) = &shell {
+                shell.window.close();
+            }
+            glib::Propagation::from(shell.is_some())
+        });
+        self.window.add_controller(keys);
         let weak = self.weak();
         self.window.connect_close_request(move |_| {
             let back = weak.upgrade().is_some_and(|shell| shell.back());
@@ -212,19 +222,29 @@ impl Shell {
 
     fn grow(&self) {
         let frames = self.frames.borrow();
-        let frame = frames.last();
-        let sections = frame.and_then(|one| classed::<gtk::Box>(one.widget(), "sections"));
-        let Some(sections) = sections.filter(|sections| sections.width() > 0) else {
+        let part = |class| {
+            let frame = frames.last()?;
+            let part = classed::<gtk::Box>(frame.widget(), class);
+            part.filter(|part| part.width() > 0)
+        };
+        let Some((content, sections)) = part("content").zip(part("sections")) else {
             return;
         };
         let view = sections.ancestor(gtk::ScrolledWindow::static_type());
         let Some(view) = view.and_downcast::<gtk::ScrolledWindow>() else {
             return;
         };
-        let (_, need, _, _) = sections.measure(gtk::Orientation::Vertical, sections.width());
-        let around = (self.panel.height() - view.height()).clamp(0, LEAST);
+        let tall = |widget: &gtk::Widget| {
+            let size = widget.measure(gtk::Orientation::Vertical, widget.width());
+            size.1
+        };
+        let around = tall(content.upcast_ref()) - tall(view.upcast_ref()) + EDGES;
         let most = (self.tallest.get() - around).max(LEAST);
-        let need = need.clamp(1, most);
+        let need = tall(sections.upcast_ref()).clamp(0, most);
+        view.set_vscrollbar_policy(match need {
+            0 => gtk::PolicyType::Never,
+            _ => gtk::PolicyType::Automatic,
+        });
         if view.min_content_height() != need {
             view.set_max_content_height(-1);
             view.set_min_content_height(need);
@@ -260,19 +280,18 @@ impl Shell {
         frame
     }
 
-    pub fn view(self: &Rc<Self>, id: &str, title: &str) -> (Frame, Page) {
+    pub fn view(self: &Rc<Self>, id: &str, title: &str) -> (Row, Page) {
         let frame = self.frame();
-        frame.widget().add_css_class("inner");
-        let page = frame.page(id, title, "");
         let weak = self.weak();
         let back = Row::button(title, &t("Back", &[])).on_change(move |_| {
             if let Some(shell) = weak.upgrade() {
                 shell.back();
             }
         });
-        page.add(&back);
+        top::put(&frame, &back);
+        let page = frame.page(id, title, "");
         back.grab_focus();
-        (frame, page)
+        (back, page)
     }
 
     pub fn back(&self) -> bool {

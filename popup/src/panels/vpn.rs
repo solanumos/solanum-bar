@@ -16,6 +16,7 @@ use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
 use crate::tool::{json, keep, run, words};
+use crate::top;
 
 const VPN: &str = "solanum-vpn";
 const EVERY: Duration = Duration::from_secs(5);
@@ -34,6 +35,7 @@ type News = Result<Vec<One>, String>;
 
 struct Panel {
     shell: Rc<Shell>,
+    title: Row,
     add: Row,
     items: Rc<Items>,
     news: RefCell<Vec<One>>,
@@ -85,10 +87,10 @@ impl Panel {
         let found = news.as_deref().unwrap_or_default();
         let help = match &news {
             Err(why) => why.clone(),
-            Ok(found) if found.is_empty() => t("None yet", &[]),
+            Ok(found) if found.is_empty() => t("No VPN yet: add one from its file", &[]),
             Ok(_) => String::new(),
         };
-        say(&self.add, None, &help);
+        say(&self.title, None, &help);
         self.add.set_sensitive(news.is_ok());
         let items: Vec<Item> = found.iter().map(item).collect();
         for item in items.iter().filter(|item| !item.word.is_empty()) {
@@ -194,10 +196,10 @@ fn add(shell: &Rc<Shell>) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("vpn", &t("VPN", &[]), "");
-    let above = Row::note("", "");
-    above.set_visible(false);
-    page.add(&above);
+    let words = t("VPN", &[]);
+    let title = top::title(&frame, &words);
+    let page = frame.page("vpn", &words, "");
+    let above = Shell::section(&page, "");
     let add_row = Row::button(&t("Add one from its file", &[]), "");
     let weak = shell.weak();
     let add_row = add_row.on_change(move |_| {
@@ -211,6 +213,7 @@ pub fn build(shell: &Rc<Shell>) {
         let pressed = weak.clone();
         Panel {
             shell: shell.clone(),
+            title,
             add: add_row,
             items: Items::new(&frame, &page, &above, move |id, act| {
                 if let Some(panel) = pressed.upgrade() {
