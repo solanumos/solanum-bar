@@ -1,55 +1,130 @@
 use std::rc::Rc;
 
 use bar_forecast::{Day, Weather, day, on, round, word};
+use solanum_common::look::gtk;
+use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Page, Row};
 use solanum_common::words::t;
 
+use crate::find::classed;
 use crate::shell::{SETTINGS, Shell};
+use crate::top;
 
-fn now(page: &Page, weather: &Weather) {
+struct Columns([gtk::SizeGroup; 3]);
+
+fn label(text: &str, class: &str) -> gtk::Label {
+    let label = gtk::Label::builder()
+        .label(text)
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    label.add_css_class(class);
+    label
+}
+
+fn now(weather: &Weather) -> gtk::Box {
     let units = weather.units;
     let parts = [
         t("Feels like %s°", &[&round(weather.feels)]),
         t("humidity %d%%", &[&weather.humidity]),
         t("wind %s %s", &[&round(weather.wind), &units.speed()]),
     ];
-    let row = Row::note(&weather.summary, "").help(&parts.join(", "));
-    page.add(&row);
+    let warmth = label(&format!("{}°", round(weather.temperature)), "title");
+    let words = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    words.set_hexpand(true);
+    words.set_valign(gtk::Align::Center);
+    words.append(&label(&word(weather.code), "sky"));
+    words.append(&label(&parts.join(", "), "help"));
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    line.add_css_class("now");
+    line.append(&warmth);
+    line.append(&words);
+    line
 }
 
-fn ahead(page: &Page, each: &Day) {
+fn sky(each: &Day) -> String {
     let sky = word(each.code);
     let wet = (51..=86).contains(&each.code);
-    let sky = match each.rain {
+    match each.rain {
         Some(rain) if rain > 0 && wet => format!("{sky}, {rain}%"),
         Some(rain) if rain > 0 => t("%s, rain %d%%", &[&sky, &rain]),
         _ => sky,
-    };
-    let warmth = format!("{}°\u{a0}\u{a0}{}°", round(each.high), round(each.low));
-    page.add(&Row::note(&day(&each.date), &warmth).help(&sky));
+    }
+}
+
+impl Columns {
+    fn new() -> Columns {
+        Columns([(); 3].map(|()| gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal)))
+    }
+
+    fn row(&self, each: &Day) -> Row {
+        let [high, low] = [each.high, each.low].map(|warmth| format!("{}°", round(warmth)));
+        let row = Row::note(&day(&each.date), &low).help(&sky(each));
+        row.beside(&high);
+        row.add_css_class("ahead");
+        let part = |class| classed::<gtk::Box>(&row, class);
+        let (Some(text), Some(control)) = (part("text"), part("control")) else {
+            return row;
+        };
+        let figures = [control.first_child(), control.last_child()];
+        let line = text.parent().and_downcast::<gtk::Box>();
+        let help = classed::<gtk::Label>(&row, "help");
+        let ([Some(high), Some(low)], Some(line), Some(help)) = (figures, line, help) else {
+            return row;
+        };
+        if let Some(high) = high.downcast_ref::<gtk::Label>() {
+            high.set_xalign(1.0);
+        }
+        high.add_css_class("high");
+        control.set_spacing(0);
+        text.set_hexpand(false);
+        text.remove(&help);
+        line.set_spacing(0);
+        line.insert_child_after(&help, Some(&text));
+        help.set_hexpand(true);
+        for (group, part) in self.0.iter().zip([text.upcast(), high, low]) {
+            group.add_widget(&part);
+        }
+        row
+    }
+}
+
+fn show(page: &Page, weather: &Weather) {
+    let columns = Columns::new();
+    for each in &weather.days {
+        page.add(&columns.row(each));
+    }
 }
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let from = t("Weather from Open-Meteo", &[]);
-    let page = frame.page("weather", &from, "");
+    let words = t("Weather", &[]);
     let weather = Weather::read();
     match &weather {
-        Some(weather) => {
-            now(&page, weather);
-            for each in &weather.days {
-                ahead(&page, each);
-            }
+        Some(weather) => frame.top().append(&now(weather)),
+        None => {
+            let why = if on() {
+                "No fresh weather yet"
+            } else {
+                "The weather is off"
+            };
+            let title = top::title(&frame, &words);
+            title.help(&t(why, &[]));
         }
-        None if on() => page.add(&Row::note(&t("No fresh weather yet", &[]), "")),
-        None => page.add(&Row::note(&t("The weather is off", &[]), "")),
+    }
+    let page = frame.page("weather", &words, "");
+    if let Some(weather) = &weather {
+        show(&page, weather);
     }
     let weak = shell.weak();
-    let label = match on() {
-        true => "Place and units",
-        false => "Turn it on in Settings",
+    let more = match on() {
+        true => {
+            let row = Row::button(&t("Place and units", &[]), "");
+            row.beside("Open-Meteo");
+            row
+        }
+        false => Row::button(&t("Turn it on in Settings", &[]), ""),
     };
-    let more = Row::button(&t(label, &[]), "");
     page.add(&more.on_change(move |_| {
         if let Some(shell) = weak.upgrade() {
             shell.leave(SETTINGS, &["open", "bar", "weather"]);

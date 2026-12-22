@@ -66,6 +66,33 @@ window.popup list.rows > row.head.pictured {
   padding-bottom: 16px;
 }
 
+window.popup box.now {
+  padding: 8px 16px 16px;
+  box-shadow: inset 0 -1px 0 0 var(--line);
+}
+
+window.popup box.now label.title {
+  font-size: 33pt;
+  line-height: 36pt;
+}
+
+window.popup box.now label.sky {
+  font-weight: 600;
+}
+
+window.popup list.rows > row.ahead box.text {
+  min-width: 56px;
+  padding-right: 8px;
+}
+
+window.popup list.rows > row.ahead label.detail {
+  min-width: 40px;
+}
+
+window.popup list.rows > row.ahead label.high {
+  color: var(--ink);
+}
+
 window.popup box.hints {
   padding: 8px 16px;
 }
