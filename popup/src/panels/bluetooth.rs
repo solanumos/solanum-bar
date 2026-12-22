@@ -125,6 +125,7 @@ fn item(device: &Device) -> Item {
             false => String::new(),
         },
         help: parts.join(", "),
+        figure: String::new(),
         press: match (device.connected, device.paired) {
             (true, _) => t("Disconnect", &[]),
             (false, true) => t("Connect", &[]),

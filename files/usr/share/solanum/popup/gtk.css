@@ -74,6 +74,15 @@ window.popup list.rows > row.slider label.reading {
   min-width: 36pt;
 }
 
+window.popup list.rows > row:not(.head):not(:hover):not(:focus-within) box.control > button {
+  opacity: 0;
+}
+
+window.popup list.rows > row:hover label.figure,
+window.popup list.rows > row:focus-within label.figure {
+  opacity: 0;
+}
+
 window.popup box.now {
   padding: 8px 16px 16px;
   box-shadow: inset 0 -1px 0 0 var(--line);

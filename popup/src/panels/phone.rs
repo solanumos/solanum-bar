@@ -135,6 +135,7 @@ impl One {
                 false => String::new(),
             },
             help: self.help(),
+            figure: String::new(),
             press: match press {
                 "" => String::new(),
                 press => t(press, &[]),

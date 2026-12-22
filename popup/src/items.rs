@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use solanum_common::look::{Frame, Page, Row};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use crate::find::{classed, say};
+use crate::find::{classed, say, typed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -22,6 +22,7 @@ pub struct Item {
     pub label: String,
     pub word: String,
     pub help: String,
+    pub figure: String,
     pub press: String,
     pub more: bool,
 }
@@ -42,17 +43,51 @@ pub struct Items {
     press: Press,
 }
 
-pub fn more(frame: &Frame, row: &Row, first: &str, asked: impl Fn() + 'static) {
+pub fn press(row: &Row, button: &gtk::Button, act: impl Fn() + 'static) {
+    let hidden = Rc::new(Cell::new(false));
+    let tap = gtk::GestureClick::builder()
+        .touch_only(true)
+        .propagation_phase(gtk::PropagationPhase::Capture)
+        .build();
+    let (on, seen) = (row.downgrade(), hidden.clone());
+    tap.connect_pressed(move |_, _, _, _| {
+        let near = gtk::StateFlags::PRELIGHT | gtk::StateFlags::FOCUS_WITHIN;
+        let row = on.upgrade();
+        seen.set(row.is_some_and(|row| !row.state_flags().intersects(near)));
+    });
+    let forget = hidden.clone();
+    tap.connect_cancel(move |_, _| forget.set(false));
+    button.add_controller(tap);
+    let on = row.downgrade();
+    button.connect_clicked(move |_| match on.upgrade().filter(|_| hidden.take()) {
+        Some(row) => {
+            row.activate();
+        }
+        None => act(),
+    });
+}
+
+pub fn more(frame: &Frame, row: &Row, own: &[(&str, &str)], asked: impl Fn() + 'static) {
     let asked = Rc::new(asked);
     let button = gtk::Button::builder()
         .label(t("More", &[]))
         .focusable(false)
         .build();
     let pressed = asked.clone();
-    button.connect_clicked(move |_| pressed());
+    press(row, &button, move || pressed());
     if let Some(control) = classed::<gtk::Box>(row, "control") {
-        control.append(&button);
+        match typed::<gtk::DropDown>(&control) {
+            Some(_) => control.prepend(&button),
+            None => control.append(&button),
+        }
     }
+    let touch = gtk::GestureLongPress::builder().touch_only(true).build();
+    let held = asked.clone();
+    touch.connect_pressed(move |touch, _, _| {
+        touch.set_state(gtk::EventSequenceState::Claimed);
+        held();
+    });
+    row.add_controller(touch);
     let keys = gtk::EventControllerKey::new();
     keys.connect_key_pressed(move |_, key, _, _| {
         let more = key == gdk::Key::space;
@@ -62,14 +97,28 @@ pub fn more(frame: &Frame, row: &Row, first: &str, asked: impl Fn() + 'static) {
         glib::Propagation::from(more)
     });
     row.add_controller(keys);
-    let first = first.to_lowercase();
-    let words = [t("move", &[]), t("more", &[])];
-    let mut pairs = vec![("Up Down", words[0].as_str())];
-    if !first.is_empty() {
-        pairs.push(("Enter", &first));
-    }
-    pairs.push(("Space", &words[1]));
-    frame.hints(row, &pairs);
+    let more = t("more", &[]);
+    let key = if own.is_empty() { "Enter" } else { "Space" };
+    frame.hints(row, &[own, &[(key, more.as_str())]].concat());
+}
+
+fn over(row: &Row) {
+    let control = classed::<gtk::Box>(row, "control");
+    let figure = classed::<gtk::Label>(row, "detail");
+    let line = control.as_ref().and_then(|control| control.parent());
+    let line = line.and_downcast::<gtk::Box>();
+    let Some(((control, figure), line)) = control.zip(figure).zip(line) else {
+        return;
+    };
+    control.remove(&figure);
+    line.remove(&control);
+    figure.add_css_class("figure");
+    figure.set_halign(gtk::Align::End);
+    figure.set_can_target(false);
+    let layers = gtk::Overlay::new();
+    layers.set_child(Some(&control));
+    layers.add_overlay(&figure);
+    line.append(&layers);
 }
 
 impl Items {
@@ -90,17 +139,21 @@ impl Items {
     }
 
     fn build(&self, item: &Item) -> Entry {
-        let row = match item.press.is_empty() {
-            true => Row::note(&item.label, ""),
-            false => Row::button(&item.label, &item.press),
+        let (row, first) = match (item.press.is_empty(), item.more) {
+            (true, false) => (Row::note(&item.label, ""), Act::First),
+            (true, true) => (Row::button(&item.label, ""), Act::More),
+            (false, _) => (Row::button(&item.label, &item.press), Act::First),
         };
         let (press, id) = (self.press.clone(), item.id.clone());
-        let row = row.on_change(move |_| press(&id, Act::First));
+        let row = row.on_change(move |_| press(&id, first));
         if item.more {
+            let word = item.press.to_lowercase();
+            let own = &[("Enter", word.as_str())][usize::from(word.is_empty())..];
             let (press, id) = (self.press.clone(), item.id.clone());
-            more(&self.frame, &row, &item.press, move || {
-                press(&id, Act::More);
-            });
+            more(&self.frame, &row, own, move || press(&id, Act::More));
+        }
+        if !item.figure.is_empty() {
+            over(&row);
         }
         let item = item.clone();
         self.draw(&item, &row);
@@ -112,6 +165,7 @@ impl Items {
         let note = notes.get(&item.id);
         let help = note.map_or(item.help.as_str(), |(_, words)| words.as_str());
         let row = row.clone().tag(&item.word);
+        row.beside(&item.figure);
         say(&row, note.map(|(status, _)| *status), help);
     }
 
@@ -163,14 +217,13 @@ impl Items {
         let mut after: Vec<Entry> = Vec::new();
         let mut above = self.above.clone();
         for item in items {
-            let same = |entry: &Entry| {
+            let same = |entry: &&Entry| {
                 let (old, new) = (&entry.item, item);
-                old.id == new.id && old.label == new.label && old.press == new.press
+                let shape = |item: &Item| (item.more, item.figure.is_empty());
+                let words = old.id == new.id && old.label == new.label && old.press == new.press;
+                words && shape(old) == shape(new)
             };
-            let kept = before
-                .first()
-                .filter(|entry| same(entry) && entry.item.more == item.more);
-            let entry = match kept.is_some() {
+            let entry = match before.first().filter(same).is_some() {
                 true => {
                     let mut entry = before.remove(0);
                     entry.item = item.clone();

@@ -74,6 +74,7 @@ fn item(one: &One) -> Item {
             true => t("%s, connects by itself", &[&one.kind]),
             false => one.kind.clone(),
         },
+        figure: String::new(),
         press: match one.state.as_str() {
             "on" | "connecting" => t("Disconnect", &[]),
             _ => t("Connect", &[]),

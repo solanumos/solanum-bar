@@ -12,6 +12,7 @@ use solanum_common::words::t;
 
 use crate::feed::{feed, follow, later};
 use crate::find::classed;
+use crate::items::press;
 use crate::shell::Shell;
 use crate::top;
 
@@ -150,7 +151,7 @@ fn step(row: &Row, player: &Player, control: Control, word: &str, first: bool) {
         .sensitive(can)
         .build();
     let player = player.clone();
-    button.connect_clicked(move |_| act(&player, control));
+    press(row, &button, move || act(&player, control));
     if let Some(box_) = classed::<gtk::Box>(row, "control") {
         match first {
             true => box_.prepend(&button),

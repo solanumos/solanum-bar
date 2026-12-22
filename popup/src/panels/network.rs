@@ -105,16 +105,13 @@ impl News {
 
     fn item(&self, one: &Network) -> Item {
         let saved = self.saved(&one.ssid).is_some();
-        let signal = t("signal %d%%", &[&one.strength]);
         let (press, words) = match (one.active, saved, one.lock) {
-            (true, ..) => ("Disconnect", t("Signal %d%%", &[&one.strength])),
-            (false, true, _) => ("Connect", t("Saved, %s", &[&signal])),
-            (false, false, Lock::Open) => ("Join", t("Open, %s", &[&signal])),
-            (false, false, Lock::Password | Lock::Wpa3) => {
-                ("Join", t("Needs a password, %s", &[&signal]))
-            }
-            (false, false, Lock::Enterprise) => ("Sign in", t("Needs a username, %s", &[&signal])),
-            (false, false, Lock::Old) => ("Set up", t("Easily broken (WEP), %s", &[&signal])),
+            (true, ..) => ("Disconnect", ""),
+            (false, true, _) => ("Connect", "Saved"),
+            (false, false, Lock::Open) => ("Join", "Open"),
+            (false, false, Lock::Password | Lock::Wpa3) => ("Join", "Needs a password"),
+            (false, false, Lock::Enterprise) => ("Sign in", "Needs a username"),
+            (false, false, Lock::Old) => ("Set up", "Easily broken (WEP)"),
         };
         Item {
             id: one.ssid.clone(),
@@ -123,7 +120,14 @@ impl News {
                 true => t("Connected", &[]),
                 false => String::new(),
             },
-            help: words,
+            help: match one.active {
+                true => t("Signal %d%%", &[&one.strength]),
+                false => t(words, &[]),
+            },
+            figure: match one.active {
+                true => String::new(),
+                false => format!("{}%", one.strength),
+            },
             press: t(press, &[]),
             more: true,
         }
@@ -145,6 +149,7 @@ impl News {
                 (true, false) => one.name.clone(),
                 _ => t("Not connected", &[]),
             },
+            figure: String::new(),
             press: match one.connected {
                 true => t("Disconnect", &[]),
                 false => t("Connect", &[]),
