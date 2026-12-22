@@ -208,7 +208,7 @@ fn forget(panel: &Rc<Panel>, page: &Page, id: &str, name: &str) {
         let (Some(shell), Some(row)) = (weak.upgrade(), own.upgrade()) else {
             return;
         };
-        let question = t("Forget %s, with its password?", &[&name]);
+        let question = t("Forget %s? Its password goes too.", &[&name]);
         let (id, window) = (id.clone(), shell.window.clone());
         look::choose(&window, &question, &[&t("Forget", &[])], move |answer| {
             if answer.is_none() {

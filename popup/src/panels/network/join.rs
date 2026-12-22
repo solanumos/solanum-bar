@@ -21,8 +21,8 @@ pub fn join(panel: &Rc<Panel>, device: &Device, network: &Network) {
         Lock::Password | Lock::Wpa3 => {
             let question = t("The password for %s", &[&network.ssid]);
             let (device, network) = (device.clone(), network.clone());
-            let weak = Rc::downgrade(panel);
-            look::password(&panel.shell.window, &question, move |answer| {
+            let (weak, yes) = (Rc::downgrade(panel), t("Join", &[]));
+            look::password_as(&panel.shell.window, &question, &yes, move |answer| {
                 let panel = weak.upgrade();
                 let password = answer.filter(|password| !password.is_empty());
                 if let (Some(panel), Some(password)) = (panel, password) {
@@ -46,14 +46,18 @@ fn with(panel: &Rc<Panel>, device: &Device, network: &Network, password: Option<
 pub fn hidden(panel: &Rc<Panel>) {
     let weak = Rc::downgrade(panel);
     let question = t("The hidden network's name, letter for letter", &[]);
-    look::input(&panel.shell.window, &question, "", move |name| {
+    let next = t("Next", &[]);
+    look::input_as(&panel.shell.window, &question, "", &next, move |name| {
         let name = name.filter(|name| !name.is_empty());
         let (Some(panel), Some(name)) = (weak.upgrade(), name) else {
             return;
         };
-        let question = t("The password for %s, or nothing if it has none", &[&name]);
-        let weak = Rc::downgrade(&panel);
-        look::password(&panel.shell.window, &question, move |password| {
+        let question = t(
+            "The password for %s\nLeave it empty if it has none",
+            &[&name],
+        );
+        let (weak, yes) = (Rc::downgrade(&panel), t("Join", &[]));
+        look::password_as(&panel.shell.window, &question, &yes, move |password| {
             let (Some(panel), Some(password)) = (weak.upgrade(), password) else {
                 return;
             };
@@ -135,8 +139,8 @@ pub fn sign_in(panel: &Rc<Panel>, name: &str) {
             args.push("unchecked".to_string());
         }
         let question = t("The password of %s", &[&login]);
-        let shell = panel.shell.weak();
-        look::password(&panel.shell.window, &question, move |password| {
+        let (shell, yes) = (panel.shell.weak(), t("Sign in", &[]));
+        look::password_as(&panel.shell.window, &question, &yes, move |password| {
             let password = password.filter(|password| !password.is_empty());
             if let Some(password) = password {
                 let busy = t("Signing in as %s", &[&login]);
