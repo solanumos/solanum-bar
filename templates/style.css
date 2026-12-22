@@ -59,8 +59,12 @@ tooltip label {
   color: {{ fg }};
 }
 
+#workspaces button.urgent {
+  color: {{ fg }};
+  box-shadow: inset 0 -4px 0 0 {{ fg }};
+}
+
 #workspaces button.focused,
-#workspaces button.urgent,
 #mode {
   color: {{ bg }};
   background-color: {{ fg }};
@@ -103,11 +107,12 @@ menuitem:disabled {
 #network.disconnected,
 #network.disabled,
 #bluetooth.off,
-#bluetooth.disabled {
-  color: {{ fg-2 }};
-}
-
-#pulseaudio.muted {
+#bluetooth.disabled,
+#pulseaudio.muted,
+#idle_inhibitor.deactivated,
+#custom-vpn.off,
+#custom-accessibility.off,
+#custom-notifications.none {
   color: {{ fg-2 }};
 }
 
@@ -116,8 +121,7 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
-#privacy,
-#idle_inhibitor.activated {
+#privacy {
   color: {{ bg }};
   background-color: {{ fg }};
 }
@@ -128,21 +132,6 @@ menuitem:disabled {
 }
 
 #custom-recording {
-  color: {{ bg }};
-  background-color: {{ fg }};
-}
-
-#custom-focus.focus {
-  color: {{ bg }};
-  background-color: {{ fg }};
-}
-
-#custom-notifications.quiet {
-  color: {{ bg }};
-  background-color: {{ fg }};
-}
-
-#custom-accessibility.on {
   color: {{ bg }};
   background-color: {{ fg }};
 }

@@ -16,9 +16,9 @@ show() {
   ! larger || on+=("larger text")
   ! reader || on+=("the screen reader")
   if ((${#on[@]})); then
-    jq -cn --arg tooltip "On: $(printf '%s, ' "${on[@]}" | sed 's/, $//')" '{text: "ACCESS", class: "on", $tooltip}'
+    jq -cn --arg tooltip "On: $(printf '%s, ' "${on[@]}" | sed 's/, $//')" '{text: "■ ACCESS", class: "on", $tooltip}'
   else
-    jq -cn '{text: "ACCESS", class: "off", tooltip: "Larger text and the screen reader"}'
+    jq -cn '{text: "□ ACCESS", class: "off", tooltip: "Larger text and the screen reader"}'
   fi
 }
 

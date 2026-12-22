@@ -6,17 +6,17 @@ quiet() {
 }
 
 show() {
-  local count text=BELL class=bell tooltip="No notifications"
+  local count text=ALERTS class=none tooltip="No notifications"
   count="$(dunstctl count history 2>/dev/null)" || return 0
   if quiet; then
-    text=QUIET
+    text="■ QUIET"
     class=quiet
     tooltip="Do not disturb is on"
   fi
   if ((count > 0)); then
     text+=" $count"
     tooltip+=", $count to read"
-    [[ $class == quiet ]] || tooltip="$count to read"
+    [[ $class == quiet ]] || { class=waiting tooltip="$count to read"; }
   fi
   jq -cn --arg text "$text" --arg class "$class" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
 }

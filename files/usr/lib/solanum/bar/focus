@@ -36,7 +36,7 @@ stop() {
 }
 
 show() {
-  local phase end length now left tooltip
+  local phase end length now left mark="" tooltip="A break"
   [[ -f $state ]] || return 0
   exec 9>"$state.lock"
   flock 9
@@ -57,9 +57,11 @@ show() {
     fi
   fi
   left=$((end - now))
-  tooltip="A break"
-  [[ $phase == break ]] || tooltip="Notifications are held"
-  jq -cn --arg text "$(printf '%s %d:%02d' "${phase^^}" $((left / 60)) $((left % 60)))" \
+  if [[ $phase == focus ]]; then
+    mark="■ "
+    tooltip="Notifications are held"
+  fi
+  jq -cn --arg text "$mark$(printf '%s %d:%02d' "${phase^^}" $((left / 60)) $((left % 60)))" \
     --arg class "$phase" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
 }
 
