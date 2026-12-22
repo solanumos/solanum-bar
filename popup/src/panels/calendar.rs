@@ -244,7 +244,6 @@ impl Calendar {
 
 fn head(calendar: &Rc<Calendar>) -> gtk::Box {
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    line.add_css_class("month");
     calendar.month.set_hexpand(true);
     calendar.month.set_xalign(0.0);
     let sides = [
@@ -268,7 +267,12 @@ fn head(calendar: &Rc<Calendar>) -> gtk::Box {
     line.append(&calendar.month);
     line.append(&before);
     line.append(&after);
-    line
+    calendar.second.set_xalign(0.0);
+    let head = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    head.add_css_class("month");
+    head.append(&line);
+    head.append(&calendar.second);
+    head
 }
 
 fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
@@ -290,7 +294,6 @@ fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("calendar", "", "");
     let look = Look::read();
     let places: Vec<Row> = look
         .zones
@@ -315,14 +318,14 @@ pub fn build(shell: &Rc<Shell>) {
         chosen: RefCell::new(now()),
         moved: Cell::new(false),
     });
-    page.append(&head(&calendar));
-    page.append(&calendar.second);
-    page.append(&calendar.grid);
-    if !calendar.places.is_empty() {
-        let elsewhere = frame.page("elsewhere", &t("Elsewhere", &[]), "");
-        for row in &calendar.places {
-            elsewhere.add(row);
-        }
+    let top = frame.top();
+    top.append(&head(&calendar));
+    top.append(&calendar.grid);
+    let words = t("Elsewhere", &[]);
+    let elsewhere = frame.page("elsewhere", &words, "");
+    elsewhere.heading(&words);
+    for row in &calendar.places {
+        elsewhere.add(row);
     }
     keys(&frame, &calendar);
     calendar.draw();

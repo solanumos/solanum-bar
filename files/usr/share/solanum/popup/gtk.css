@@ -9,7 +9,7 @@ window.popup box.content > entry {
 }
 
 window.popup box.sections {
-  padding: 0 0 8px;
+  padding: 0;
 }
 
 window.popup box.sections > label.help {
@@ -110,7 +110,12 @@ window.popup list.rows > row.ahead label.high {
   color: var(--ink);
 }
 
+window.popup scrollbar.vertical {
+  margin-left: -8px;
+}
+
 window.popup box.hints {
+  margin-top: -1px;
   padding: 8px 16px;
 }
 
@@ -127,7 +132,7 @@ window.popup box.month {
 }
 
 window.popup grid.days {
-  margin: 0 8px 8px;
+  margin: 0 8px 16px;
 }
 
 window.popup grid.days:focus-visible {
