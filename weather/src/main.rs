@@ -36,17 +36,12 @@ fn show() -> Result<(), String> {
 fn update() -> Result<(), String> {
     if !bar_forecast::on() {
         let gone = Weather::forget();
-        if gone.map_err(|error| t("The weather can't be forgotten: %s", &[&error]))? {
-            bar::poke();
-        }
-        return Ok(());
+        return gone.map_err(|error| t("The weather can't be forgotten: %s", &[&error]));
     }
     let weather = fetch::weather(place::here()?, bar_forecast::units())?;
     weather
         .write()
-        .map_err(|error| t("The weather can't be saved: %s", &[&error]))?;
-    bar::poke();
-    Ok(())
+        .map_err(|error| t("The weather can't be saved: %s", &[&error]))
 }
 
 fn main() -> ExitCode {

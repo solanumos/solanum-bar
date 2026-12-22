@@ -19,7 +19,7 @@ fn follow(bar: Bar) -> io::Result<bool> {
     buses::follow(&sender)?;
     if let Err(error) = files::follow(sender) {
         log::warn(format_args!(
-            "the bar shows no recording and no focus timer: {error}"
+            "the bar isn't told of recordings, the focus timer or the weather: {error}"
         ));
     }
     Ok(Turns::new(bar).run(&news))

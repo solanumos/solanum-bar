@@ -129,10 +129,10 @@ impl Weather {
         fs::install(&file(), text.as_bytes(), 0o600)
     }
 
-    pub fn forget() -> io::Result<bool> {
+    pub fn forget() -> io::Result<()> {
         match std::fs::remove_file(file()) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-            done => done.map(|()| true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            done => done,
         }
     }
 }
