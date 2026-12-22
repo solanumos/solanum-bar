@@ -10,6 +10,7 @@ mod others;
 mod panels;
 mod place;
 mod pulse;
+mod renderer;
 mod shell;
 mod tool;
 
@@ -113,6 +114,7 @@ fn main() -> glib::ExitCode {
     log::start("popup");
     words::start("bar");
     without_readers();
+    renderer::choose();
     let app = gtk::Application::builder()
         .application_id(ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)

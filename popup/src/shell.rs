@@ -2,17 +2,18 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
+use solanum_common::log;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, cairo, glib};
 use solanum_common::look::layer_shell::{KeyboardMode, LayerShell};
 use solanum_common::look::{self, Frame, Layer, Page, Row};
 use solanum_common::sway::Sway;
 use solanum_common::words::t;
-use solanum_common::{log, run};
 
 use crate::feed::{later, working};
 use crate::find::{classed, labels, type_at_once, typed};
 use crate::place::{Room, WIDTH};
+use crate::renderer;
 
 const PATIENCE: Duration = Duration::from_millis(250);
 const DRAWN: u32 = 3;
@@ -349,7 +350,7 @@ impl Shell {
     }
 
     pub fn leave(&self, program: &str, args: &[&str]) {
-        if let Err(error) = run::detach(program, args) {
+        if let Err(error) = renderer::detach(program, args) {
             let words = t("%s didn't start: %s", &[&program, &error]);
             look::choose(&self.window, &words, &[], |_| {});
             return;
