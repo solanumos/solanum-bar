@@ -3,4 +3,7 @@ set -euo pipefail
 
 config="$(/usr/lib/solanum/config bar "${1:-config}.jsonc")"
 style="$(/usr/lib/solanum/config bar style.css)"
+until /usr/lib/solanum/bar/follow $$; do
+  sleep 5
+done &
 exec waybar -c "$config" -s "$style"

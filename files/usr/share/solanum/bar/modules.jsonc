@@ -176,7 +176,7 @@
     "exec": "/usr/lib/solanum/bar/recording",
     "exec-if": "command -v solanum-record >/dev/null",
     "return-type": "json",
-    "interval": 1,
+    "signal": 8,
     "escape": true,
     "on-click": "solanum-record stop"
   },
@@ -184,7 +184,7 @@
     "exec": "/usr/lib/solanum/bar/focus",
     "exec-if": "test -e ~/.local/state/solanum/focus",
     "return-type": "json",
-    "interval": 1,
+    "signal": 13,
     "on-click": "/usr/lib/solanum/bar/focus pick"
   },
   "custom/weather": {
@@ -199,7 +199,6 @@
     "exec": "/usr/lib/solanum/bar/notifications",
     "exec-if": "command -v dunstctl >/dev/null",
     "return-type": "json",
-    "interval": 5,
     "signal": 9,
     "on-click": "solanum-popup notifications",
     "on-click-right": "/usr/lib/solanum/bar/notifications pick"
@@ -208,7 +207,7 @@
     "exec": "/usr/lib/solanum/bar/vpn",
     "exec-if": "command -v nmcli >/dev/null",
     "return-type": "json",
-    "interval": 10,
+    "signal": 11,
     "on-click": "solanum-popup vpn",
     "on-click-right": "/usr/lib/solanum/bar/vpn pick"
   },
@@ -216,7 +215,7 @@
     "exec": "/usr/lib/solanum/bar/phone",
     "exec-if": "command -v solanum-phone >/dev/null",
     "return-type": "json",
-    "interval": 30,
+    "signal": 12,
     "escape": true,
     "on-click": "solanum-popup phone",
     "on-click-right": "kdeconnect-app"
@@ -225,7 +224,7 @@
     "exec": "/usr/lib/solanum/bar/accessibility",
     "exec-if": "false",
     "return-type": "json",
-    "interval": 10,
+    "interval": "once",
     "on-click": "/usr/lib/solanum/bar/accessibility pick"
   },
   "wlr/taskbar": {
