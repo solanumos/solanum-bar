@@ -17,6 +17,7 @@ use crate::find::{say, typed};
 use crate::graph::{DAY, Graph, WEEK};
 use crate::shell::{SETTINGS, Shell, there};
 use crate::tool::words;
+use crate::top;
 
 const UPOWER: &str = "org.freedesktop.UPower";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
@@ -63,6 +64,7 @@ struct Shown {
 struct Panel {
     frame: Frame,
     fresh: Cell<bool>,
+    title: Row,
     page: Page,
     above: Row,
     shown: RefCell<Vec<Shown>>,
@@ -139,13 +141,14 @@ fn state(battery: &Battery, rate: f64) -> String {
     }
 }
 
-fn health(battery: &Battery) -> Option<(String, String)> {
+fn health(battery: &Battery) -> Option<String> {
     let health = battery.health?;
+    let health = format!("{}%", health.round());
     let cycles = battery.cycles.filter(|cycles| *cycles > 0);
-    let cycles = cycles.map_or(String::new(), |cycles| {
-        t("%d full charges so far", &[&cycles])
-    });
-    Some((format!("{}%", health.round()), cycles))
+    Some(match cycles {
+        Some(cycles) => t("%d full charges, %s", &[&cycles, &health]),
+        None => health,
+    })
 }
 
 fn set(row: &Row, work: impl FnOnce() -> Result<(), String> + Send + 'static) {
@@ -163,8 +166,11 @@ impl Panel {
         let before: Vec<&str> = shown.iter().map(|one| one.path.as_str()).collect();
         if before != paths {
             for one in shown.drain(..) {
-                self.page.remove(&one.charge);
-                self.page.remove(&one.health);
+                for row in [&one.charge, &one.health] {
+                    if let Some(page) = row.page() {
+                        page.remove(row);
+                    }
+                }
             }
             let mut above = self.above.clone();
             for (at, (battery, _)) in batteries.iter().enumerate() {
@@ -174,8 +180,16 @@ impl Panel {
                 };
                 let charge = Row::note(&label, "");
                 let health = Row::note(&t("Battery health", &[]), "");
-                self.page.insert_after(&charge, &above);
-                self.page.insert_after(&health, &charge);
+                top::dress(&charge);
+                charge.add_css_class("lined");
+                match self.title.page() {
+                    Some(page) if at == 0 => page.insert_after(&charge, &self.title),
+                    _ => {
+                        self.page.insert_after(&charge, &above);
+                        above = charge.clone();
+                    }
+                }
+                self.page.insert_after(&health, &above);
                 above = health.clone();
                 shown.push(Shown {
                     path: battery.path.clone(),
@@ -184,6 +198,7 @@ impl Panel {
                     health,
                 });
             }
+            self.title.set_visible(batteries.is_empty());
         }
         for (one, (battery, rate)) in shown.iter().zip(batteries) {
             one.charge.set(&format!("{}%", battery.percent.round()));
@@ -192,10 +207,7 @@ impl Panel {
             say(&one.charge, low.then_some(Status::Warn), &words);
             let found = health(battery);
             one.health.set_visible(found.is_some());
-            if let Some((percent, cycles)) = found {
-                one.health.set(&percent);
-                say(&one.health, None, &cycles);
-            }
+            one.health.set(&found.unwrap_or_default());
         }
     }
 
@@ -301,10 +313,9 @@ fn acts(shell: &Rc<Shell>, page: &Page) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
+    let title = top::title(&frame, &t("Power", &[]));
     let page = frame.page("power", &t("Power", &[]), "");
-    let above = Row::note("", "");
-    above.set_visible(false);
-    page.add(&above);
+    let above = Shell::section(&page, "");
     let mode = Row::choice(&t("Power mode", &[]), &[], "");
     mode.set_visible(false);
     let own = mode.downgrade();
@@ -333,6 +344,7 @@ pub fn build(shell: &Rc<Shell>) {
     let panel = Rc::new(Panel {
         frame,
         fresh: Cell::new(true),
+        title,
         page,
         above,
         shown: RefCell::default(),
