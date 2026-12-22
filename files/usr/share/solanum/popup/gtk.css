@@ -47,30 +47,19 @@ window.popup picture.cover {
 }
 
 window.popup box.month {
-  padding: 0 12px;
-}
-
-window.popup box.month > label.title {
-  font-size: 22px;
+  padding: 8px 16px 0;
 }
 
 window.popup grid.days {
-  margin: 0 12px 12px;
+  margin: 0 8px 8px;
 }
 
 window.popup grid.days:focus-visible {
   outline: none;
 }
 
-window.popup grid.days label.weekday,
-window.popup grid.days label.week,
-window.popup grid.days label.second {
-  color: var(--soft);
-  font-size: 12px;
-}
-
 window.popup grid.days label.weekday {
-  padding: 4px 0 8px;
+  padding: 4px 0;
 }
 
 window.popup grid.days box.day {
@@ -79,10 +68,6 @@ window.popup grid.days box.day {
 
 window.popup grid.days box.day.other {
   color: var(--soft);
-}
-
-window.popup grid.days box.day.other label.second {
-  color: var(--dim);
 }
 
 window.popup grid.days box.day.today {

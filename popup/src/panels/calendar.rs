@@ -102,6 +102,12 @@ fn cell(text: &str, class: &str) -> gtk::Label {
     label
 }
 
+fn small(text: &str, class: &str) -> gtk::Label {
+    let label = cell(text, class);
+    label.add_css_class("heading");
+    label
+}
+
 fn city(zone: &str) -> String {
     let name = zone.rsplit('/').next().unwrap_or(zone);
     name.replace('_', " ")
@@ -116,7 +122,7 @@ impl Calendar {
             let date = days(&chosen, at - back.rem_euclid(WEEK));
             let name = date.format("%a").unwrap_or_default();
             self.grid
-                .attach(&cell(&name, "weekday"), at + lead, 0, 1, 1);
+                .attach(&small(&name, "weekday"), at + lead, 0, 1, 1);
         }
     }
 
@@ -126,7 +132,7 @@ impl Calendar {
         day.append(&cell(&date.day_of_month().to_string(), "figures"));
         if let Some(other) = self.look.other {
             let second = other.date(plain(date)).day.to_string();
-            day.append(&cell(&second, "second"));
+            day.append(&small(&second, "second"));
         }
         if date.month() != month {
             day.add_css_class("other");
@@ -165,7 +171,7 @@ impl Calendar {
             if self.look.weeks {
                 let ahead = (THURSDAY - begin.day_of_week()).rem_euclid(WEEK);
                 let number = days(&begin, ahead).week_of_year().to_string();
-                self.grid.attach(&cell(&number, "week"), 0, row + 1, 1, 1);
+                self.grid.attach(&small(&number, "week"), 0, row + 1, 1, 1);
             }
             for column in 0..WEEK {
                 let date = days(&begin, column);
@@ -240,9 +246,15 @@ fn head(calendar: &Rc<Calendar>) -> gtk::Box {
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     line.add_css_class("month");
     calendar.month.set_hexpand(true);
-    let sides = [(-1, "‹", "The month before"), (1, "›", "The month after")];
+    calendar.month.set_xalign(0.0);
+    let sides = [
+        (-1, "pan-start-symbolic", "The month before"),
+        (1, "pan-end-symbolic", "The month after"),
+    ];
     let [before, after] = sides.map(|(by, sign, words)| {
-        let button = gtk::Button::with_label(sign);
+        let button = gtk::Button::from_icon_name(sign);
+        button.add_css_class("name");
+        button.set_valign(gtk::Align::Center);
         button.set_focusable(false);
         button.update_property(&[gtk::accessible::Property::Label(&t(words, &[]))]);
         let weak = Rc::downgrade(calendar);
@@ -253,8 +265,8 @@ fn head(calendar: &Rc<Calendar>) -> gtk::Box {
         });
         button
     });
-    line.append(&before);
     line.append(&calendar.month);
+    line.append(&before);
     line.append(&after);
     line
 }
@@ -269,7 +281,7 @@ fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
     frame.hints(
         &calendar.grid,
         &[
-            ("Left Right Up Down", &words[0]),
+            ("Arrows", &words[0]),
             ("PgUp PgDn", &words[1]),
             ("Home", &words[2]),
         ],
@@ -278,7 +290,7 @@ fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
-    let page = frame.page("calendar", &t("Calendar", &[]), "");
+    let page = frame.page("calendar", "", "");
     let look = Look::read();
     let places: Vec<Row> = look
         .zones
