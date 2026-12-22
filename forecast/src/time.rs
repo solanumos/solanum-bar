@@ -5,6 +5,7 @@ use solanum_common::words::t;
 use solanum_common::{fs, paths};
 
 const SIDE: &str = "vertical.jsonc";
+const HALF: &str = "%I";
 const MOST: u64 = 64 << 10;
 const WEEK: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -37,20 +38,17 @@ pub fn date(date: &str) -> bool {
     split(date).is_some()
 }
 
-fn beside(config: &Path) -> bool {
-    match std::fs::read_link(config) {
-        Ok(target) => target.ends_with(SIDE),
-        Err(_) => fs::read_text(config, MOST).is_ok_and(|text| text.contains(SIDE)),
-    }
-}
-
 pub fn half() -> bool {
     let bar = paths::yours("bar");
-    let file = match beside(&bar.join("config.jsonc")) {
+    let config = bar.join("config.jsonc");
+    let read = |path: &Path| fs::read_text(path, MOST).unwrap_or_default();
+    let target = std::fs::read_link(&config).unwrap_or_default();
+    let own = read(&config);
+    let file = match target.ends_with(SIDE) || own.contains(SIDE) {
         true => "side/clock.jsonc",
         false => "options/clock.jsonc",
     };
-    fs::read_text(&bar.join(file), MOST).is_ok_and(|text| text.contains("%I"))
+    own.contains(HALF) || read(&bar.join(file)).contains(HALF)
 }
 
 pub fn told(hour: i32, minute: i32, half: bool) -> String {
