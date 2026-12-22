@@ -294,7 +294,6 @@ pub fn build(shell: &Rc<Shell>) {
     page.heading(&t("Microphone", &[]));
     let into = Side::new(&frame, &page, Way::In);
     let modes = Shell::section(&page, &t("Device modes", &[]));
-    page.heading(&t("More", &[]));
     shell.more(&page, "sound", "pavucontrol");
     let panel = Rc::new(Panel {
         shell: shell.clone(),

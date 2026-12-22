@@ -179,7 +179,6 @@ pub fn build(shell: &Rc<Shell>) {
     });
     night_row.set_visible(false);
     page.add(&night_row);
-    page.heading(&t("More", &[]));
     shell.more(&page, "display", "wdisplays");
     let panel = Panel {
         page,

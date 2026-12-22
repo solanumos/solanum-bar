@@ -179,7 +179,7 @@ fn sharing(panel: &Rc<Panel>, page: &Page, about: &Value, id: &str) {
         return;
     }
     let (weak, id, name) = (panel.shell.weak(), id.to_string(), text(&about["name"]));
-    let row = Row::button(&t("Share with a code", &[]), &t("Show", &[]));
+    let row = Row::button(&t("Share with a code", &[]), "");
     page.add(&row.on_change(move |_| {
         let Some(shell) = weak.upgrade() else {
             return;
@@ -201,7 +201,7 @@ fn sharing(panel: &Rc<Panel>, page: &Page, about: &Value, id: &str) {
 }
 
 fn forget(panel: &Rc<Panel>, page: &Page, id: &str, name: &str) {
-    let row = Row::button(&t("Forget this network", &[]), &t("Forget", &[]));
+    let row = Row::button(&t("Forget this network", &[]), "");
     let (weak, own) = (panel.shell.weak(), row.downgrade());
     let (id, name) = (id.to_string(), name.to_string());
     page.add(&row.on_change(move |_| {
@@ -231,7 +231,7 @@ fn forget(panel: &Rc<Panel>, page: &Page, id: &str, name: &str) {
 fn login(panel: &Rc<Panel>, page: &Page, user: &str) {
     let weak = Rc::downgrade(panel);
     if user.is_empty() {
-        let row = Row::button(&t("Sign in with a username", &[]), &t("Set up", &[]));
+        let row = Row::button(&t("Sign in with a username", &[]), "");
         page.add(&row.on_change(move |_| {
             if let Some(panel) = weak.upgrade() {
                 join::sign_in(&panel, "cable");

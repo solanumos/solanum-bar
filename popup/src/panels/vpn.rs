@@ -145,7 +145,7 @@ impl Panel {
                 }
             }));
         }
-        let row = Row::button(&t("Remove this VPN", &[]), &t("Remove", &[]));
+        let row = Row::button(&t("Remove this VPN", &[]), "");
         let (weak, own, one) = (self.shell.weak(), row.downgrade(), one.clone());
         page.add(&row.on_change(move |_| {
             let (Some(shell), Some(row)) = (weak.upgrade(), own.upgrade()) else {
@@ -198,7 +198,7 @@ pub fn build(shell: &Rc<Shell>) {
     let above = Row::note("", "");
     above.set_visible(false);
     page.add(&above);
-    let add_row = Row::button(&t("Add one from its file", &[]), &t("Choose", &[]));
+    let add_row = Row::button(&t("Add one from its file", &[]), "");
     let weak = shell.weak();
     let add_row = add_row.on_change(move |_| {
         if let Some(shell) = weak.upgrade() {
@@ -206,7 +206,6 @@ pub fn build(shell: &Rc<Shell>) {
         }
     });
     page.add(&add_row);
-    page.heading(&t("More", &[]));
     shell.more(&page, "network", "nm-connection-editor");
     let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Panel>| {
         let pressed = weak.clone();

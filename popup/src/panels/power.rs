@@ -34,20 +34,14 @@ const MODES: [(&str, &str); 3] = [
     ("performance", "Performance"),
 ];
 
-type Act = (
-    &'static str,
-    &'static str,
-    &'static str,
-    &'static [&'static str],
-    bool,
-);
+type Act = (&'static str, &'static str, &'static [&'static str], bool);
 
 const ACTS: [Act; 5] = [
-    ("Lock the screen", "Lock", "solanum-lock", &[], false),
-    ("Sleep", "Sleep", "systemctl", &["suspend"], false),
-    ("Log out", "Log out", "swaymsg", &["exit"], true),
-    ("Restart", "Restart", "systemctl", &["reboot"], true),
-    ("Shut down", "Shut down", "systemctl", &["poweroff"], true),
+    ("Lock", "solanum-lock", &[], false),
+    ("Sleep", "systemctl", &["suspend"], false),
+    ("Log out", "swaymsg", &["exit"], true),
+    ("Restart", "systemctl", &["reboot"], true),
+    ("Shut down", "systemctl", &["poweroff"], true),
 ];
 
 #[derive(Default)]
@@ -177,7 +171,7 @@ impl Panel {
                     _ => t("Battery %d", &[&(at + 1)]),
                 };
                 let charge = Row::note(&label, "");
-                let health = Row::note(&t("Its health", &[]), "");
+                let health = Row::note(&t("Battery health", &[]), "");
                 self.page.insert_after(&charge, &above);
                 self.page.insert_after(&health, &charge);
                 above = health.clone();
@@ -264,12 +258,12 @@ impl Panel {
 }
 
 fn acts(shell: &Rc<Shell>, page: &Page) {
-    for (label, press, program, args, sure) in ACTS {
+    for (label, program, args, sure) in ACTS {
         if !there(program) {
             continue;
         }
         let weak = shell.weak();
-        let row = Row::button(&t(label, &[]), &t(press, &[]));
+        let row = Row::button(&t(label, &[]), "");
         page.add(&row.on_change(move |_| {
             let Some(shell) = weak.upgrade() else {
                 return;
@@ -280,7 +274,7 @@ fn acts(shell: &Rc<Shell>, page: &Page) {
             }
             let question = t("%s now? Save what's open first.", &[&t(label, &[])]);
             let weak = shell.weak();
-            look::choose(&shell.window, &question, &[&t(press, &[])], move |answer| {
+            look::choose(&shell.window, &question, &[&t(label, &[])], move |answer| {
                 if let (Some(shell), Some(_)) = (weak.upgrade(), answer) {
                     shell.leave(program, args);
                 }
@@ -333,7 +327,6 @@ pub fn build(shell: &Rc<Shell>) {
     page.add(&limit);
     page.heading(&t("This computer", &[]));
     acts(shell, &page);
-    page.heading(&t("More", &[]));
     shell.more(&page, "power", "solanum-launcher");
     let panel = Panel {
         page,

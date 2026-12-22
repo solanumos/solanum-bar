@@ -210,16 +210,16 @@ impl Panel {
     fn open(self: &Rc<Self>, phone: &One) {
         let (_, page) = self.shell.view("phone", &phone.name);
         if phone.asking {
-            act(&page, "Say no to it", "Refuse", &["cancel", &phone.id]);
+            act(&page, "Say no to it", &["cancel", &phone.id]);
             return;
         }
         if phone.reachable {
-            act(&page, "Make it ring", "Ring", &["ring", &phone.id]);
+            act(&page, "Make it ring", &["ring", &phone.id]);
             let copied = "Send it what you copied";
-            act(&page, copied, "Send", &["clipboard", &phone.id]);
+            act(&page, copied, &["clipboard", &phone.id]);
             self.send(&page, phone);
         }
-        let row = Row::button(&t("Forget this phone", &[]), &t("Unpair", &[]));
+        let row = Row::button(&t("Unpair this phone", &[]), "");
         let (weak, own) = (self.shell.weak(), row.downgrade());
         let (id, name) = (phone.id.clone(), phone.name.clone());
         page.add(&row.on_change(move |_| {
@@ -242,7 +242,7 @@ impl Panel {
     }
 
     fn send(&self, page: &Page, phone: &One) {
-        let row = Row::button(&t("Send it files", &[]), &t("Choose", &[]));
+        let row = Row::button(&t("Send it files", &[]), "");
         let (weak, phone) = (self.shell.weak(), phone.clone());
         page.add(&row.on_change(move |_| {
             let Some(shell) = weak.upgrade() else {
@@ -268,8 +268,8 @@ impl Panel {
     }
 }
 
-fn act(page: &Page, label: &str, press: &str, args: &[&str]) {
-    let row = Row::button(&t(label, &[]), &t(press, &[]));
+fn act(page: &Page, label: &str, args: &[&str]) {
+    let row = Row::button(&t(label, &[]), "");
     let (own, args) = (row.downgrade(), words(args));
     page.add(&row.on_change(move |_| {
         if let Some(row) = own.upgrade() {
@@ -285,7 +285,7 @@ pub fn build(shell: &Rc<Shell>) {
     state.set_visible(false);
     page.add(&state);
     let weak = shell.weak();
-    let get = Row::button(&t("KDE Connect", &[]), &t("Get it", &[]));
+    let get = Row::button(&t("Get KDE Connect", &[]), "");
     let get = get.on_change(move |_| {
         if let Some(shell) = weak.upgrade() {
             shell.leave(STORE, &["open", "apps", "kdeconnect"]);
@@ -293,7 +293,7 @@ pub fn build(shell: &Rc<Shell>) {
     });
     get.set_visible(false);
     page.add(&get);
-    let trust = Row::button(&t("This network", &[]), &t("Trust", &[]));
+    let trust = Row::button(&t("Trust this network", &[]), "");
     let own = trust.downgrade();
     let trust = trust.on_change(move |_| {
         if let Some(row) = own.upgrade() {
@@ -302,7 +302,6 @@ pub fn build(shell: &Rc<Shell>) {
     });
     trust.set_visible(false);
     page.add(&trust);
-    page.heading(&t("More", &[]));
     shell.more(&page, "phone", "kdeconnect-app");
     let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Panel>| {
         let pressed = weak.clone();

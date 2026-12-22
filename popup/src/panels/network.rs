@@ -295,11 +295,11 @@ pub fn build(shell: &Rc<Shell>) {
         }
     });
     page.add(&toggle);
-    let hidden = Row::button(&t("A hidden network", &[]), &t("Join", &[]));
+    let hidden = Row::button(&t("Join a hidden network", &[]), "");
     page.add(&hidden);
     let wired = Shell::section(&page, &t("Wired", &[]));
-    page.heading(&t("More", &[]));
-    let check = Row::button(&t("The connection", &[]), &t("Check", &[]));
+    page.heading("");
+    let check = Row::button(&t("Check the connection", &[]), "");
     check.set_visible(there(WIFI));
     page.add(&check);
     shell.more(&page, "network", "nm-connection-editor");

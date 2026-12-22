@@ -308,7 +308,8 @@ impl Shell {
 
     pub fn more(self: &Rc<Self>, page: &Page, settings: &'static str, app: &'static str) {
         let weak = self.weak();
-        let row = Row::button(&t("Everything else", &[]), &t("Settings", &[]));
+        page.heading("");
+        let row = Row::button(&t("Settings", &[]), "");
         page.add(&row.on_change(move |_| {
             let Some(shell) = weak.upgrade() else {
                 return;

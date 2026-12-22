@@ -45,7 +45,11 @@ pub fn build(shell: &Rc<Shell>) {
         None => page.add(&Row::note(&t("The weather is off", &[]), "")),
     }
     let weak = shell.weak();
-    let more = Row::button(&t("Place and units", &[]), &t("Change", &[]));
+    let label = match on() {
+        true => "Place and units",
+        false => "Turn it on in Settings",
+    };
+    let more = Row::button(&t(label, &[]), "");
     page.add(&more.on_change(move |_| {
         if let Some(shell) = weak.upgrade() {
             shell.leave(SETTINGS, &["open", "bar", "weather"]);

@@ -141,7 +141,7 @@ pub fn build(shell: &Rc<Shell>) {
     });
     page.add(&disturb);
     let items = Items::new(&frame, &page, &disturb, |id, _| dismiss(id));
-    let clear = Row::button(&t("Every notification", &[]), &t("Clear", &[]));
+    let clear = Row::button(&t("Clear them all", &[]), "");
     let clear = clear.on_change(|_| {
         later(
             || command(&["close-all"]) && command(&["history-clear"]),
@@ -149,7 +149,7 @@ pub fn build(shell: &Rc<Shell>) {
         );
     });
     let weak = shell.weak();
-    let last = Row::button(&t("The last one", &[]), &t("Show again", &[]));
+    let last = Row::button(&t("Show the last one again", &[]), "");
     let last = last.on_change(move |_| {
         if let Some(shell) = weak.upgrade() {
             later(|| command(&["history-pop"]), move |_| shell.close());

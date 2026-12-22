@@ -243,7 +243,7 @@ impl Panel {
             }
         }));
         if there(SENDER) {
-            let row = Row::button(&t("Send it a file", &[]), &t("Choose", &[]));
+            let row = Row::button(&t("Send it a file", &[]), "");
             let (weak, address) = (self.shell.weak(), device.address.clone());
             page.add(&row.on_change(move |_| {
                 if let Some(shell) = weak.upgrade() {
@@ -251,7 +251,7 @@ impl Panel {
                 }
             }));
         }
-        let row = Row::button(&t("Forget this device", &[]), &t("Forget", &[]));
+        let row = Row::button(&t("Forget this device", &[]), "");
         let (weak, own) = (self.shell.weak(), row.downgrade());
         let (bus, device) = (bus.clone(), device.clone());
         page.add(&row.on_change(move |_| {
@@ -331,10 +331,9 @@ pub fn build(shell: &Rc<Shell>) {
         "Phones and computers find this one for three minutes",
         &[],
     ));
-    let name = Row::text(&t("Its name", &[]), "").help(&t("What others see", &[]));
+    let name = Row::text(&t("Name", &[]), "").help(&t("What others see this computer as", &[]));
     page.add(&visible);
     page.add(&name);
-    page.heading(&t("More", &[]));
     shell.more(&page, "bluetooth", "blueman-manager");
     let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Panel>| {
         let pressed = weak.clone();

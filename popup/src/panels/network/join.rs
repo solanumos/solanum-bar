@@ -114,7 +114,7 @@ pub fn sign_in(panel: &Rc<Panel>, name: &str) {
             row.help(if value == "yes" { &safe } else { &risk });
         }
     });
-    let join = Row::button(&t("With your password", &[]), &t("Sign in", &[]));
+    let join = Row::button(&t("Sign in with your password", &[]), "");
     for row in [&user, &method, &proven, &join] {
         page.add(row);
     }
