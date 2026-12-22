@@ -67,14 +67,17 @@ impl Columns {
         let row = Row::note(&day(&each.date), &low).help(&sky(each));
         row.beside(&high);
         row.add_css_class("ahead");
-        let part = |class| classed::<gtk::Box>(&row, class);
-        let (Some(text), Some(control)) = (part("text"), part("control")) else {
+        let help = classed::<gtk::Label>(&row, "help");
+        let text = help.as_ref().and_then(|help| help.parent());
+        let control = classed::<gtk::Box>(&row, "control");
+        let (Some(help), Some(text), Some(control)) =
+            (help, text.and_downcast::<gtk::Box>(), control)
+        else {
             return row;
         };
         let figures = [control.first_child(), control.last_child()];
         let line = text.parent().and_downcast::<gtk::Box>();
-        let help = classed::<gtk::Label>(&row, "help");
-        let ([Some(high), Some(low)], Some(line), Some(help)) = (figures, line, help) else {
+        let ([Some(high), Some(low)], Some(line)) = (figures, line) else {
             return row;
         };
         if let Some(high) = high.downcast_ref::<gtk::Label>() {
