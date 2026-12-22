@@ -160,6 +160,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bar-signals"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1255,6 +1262,7 @@ name = "solanum-weather"
 version = "0.1.0"
 dependencies = [
  "bar-forecast",
+ "bar-signals",
  "libc",
  "serde",
  "serde_json",
