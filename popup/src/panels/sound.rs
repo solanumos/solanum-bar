@@ -5,19 +5,20 @@ use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Frame, Page, Row};
 use solanum_common::words::t;
 
-use crate::feed::{feed, later};
-use crate::items::{Item, Items, more};
+use crate::feed::feed;
+use crate::items::more;
 use crate::level::Level;
 use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, lean};
 use crate::shell::Shell;
-use crate::tool::{self, keep, words};
+use crate::tool::{keep, words};
 
 struct Side {
-    way: Way,
     volume: Rc<Level>,
     mute: Row,
     balance: Option<Rc<Level>>,
-    devices: Rc<Items>,
+    place: Row,
+    known: RefCell<Vec<(String, String)>>,
+    none: Row,
     loud: Rc<RefCell<u32>>,
     leaning: Rc<RefCell<i32>>,
 }
@@ -48,29 +49,12 @@ fn yes(on: bool) -> &'static str {
     if on { "yes" } else { "no" }
 }
 
-fn device(one: &Device) -> Item {
-    let mut press = t("Use", &[]);
-    let mut word = String::new();
-    if one.used {
-        press = String::new();
-        word = t("In use", &[]);
-    }
-    Item {
-        id: one.name.clone(),
-        label: one.label.clone(),
-        word,
-        help: one.port.clone(),
-        press,
-        more: false,
-    }
-}
-
 fn percent(label: &str) -> Row {
     Row::slider(label, 0.0, 100.0, 5.0, 0.0).unit("%")
 }
 
 impl Side {
-    fn new(frame: &Frame, page: &Page, way: Way) -> Side {
+    fn new(page: &Page, way: Way) -> Side {
         let (loud, leaning) = (Rc::new(RefCell::new(0)), Rc::new(RefCell::new(0)));
         let lean_now = leaning.clone();
         let volume = Level::new(percent(&t("Volume", &[])), PROGRAM, move |value| {
@@ -91,6 +75,21 @@ impl Side {
             }
         });
         page.add(&mute);
+        let (label, none) = match way {
+            Way::Out => ("Output", "There are no speakers"),
+            Way::In => ("Input", "There's no microphone"),
+        };
+        let place = Row::choice(&t(label, &[]), &[], "");
+        let own = place.downgrade();
+        let place = place.on_change(move |name| {
+            if let Some(row) = own.upgrade() {
+                run(&row, words(&[&way.verb("default"), name]));
+            }
+        });
+        page.add(&place);
+        let none = Row::note(&t(none, &[]), "");
+        none.set_visible(false);
+        page.add(&none);
         let balance = (way == Way::Out).then(|| {
             let now = loud.clone();
             let row = Row::slider(&t("Balance", &[]), -100.0, 100.0, 10.0, 0.0);
@@ -102,17 +101,13 @@ impl Side {
             page.add(&level.row);
             level
         });
-        let above = balance.as_ref().map_or(&mute, |level| &level.row);
-        let devices = Items::new(frame, page, above, move |name, _| {
-            let args = words(&[&way.verb("default"), name]);
-            later(move || tool::run(PROGRAM, &args, None), |_| {});
-        });
         Side {
-            way,
             volume,
             mute,
             balance,
-            devices,
+            place,
+            known: RefCell::default(),
+            none,
             loud,
             leaning,
         }
@@ -135,19 +130,30 @@ impl Side {
                 .show(i32::try_from(used.percent()).unwrap_or(100));
             self.mute.set(yes(used.muted));
         }
-        let shown: Vec<Item> = devices.iter().map(device).collect();
-        match (devices.is_empty(), self.way) {
-            (true, Way::Out) => self.nothing(&t("There are no speakers", &[])),
-            (true, Way::In) => self.nothing(&t("There's no microphone", &[])),
-            _ => self.devices.show(&shown),
-        }
+        self.places(devices);
     }
 
-    fn nothing(&self, words: &str) {
-        self.devices.show(&[Item {
-            label: words.to_string(),
-            ..Item::default()
-        }]);
+    fn places(&self, devices: &[Device]) {
+        let known: Vec<(String, String)> = devices
+            .iter()
+            .map(|one| (one.name.clone(), one.label.clone()))
+            .collect();
+        if *self.known.borrow() != known {
+            let pairs: Vec<(&str, &str)> = known
+                .iter()
+                .map(|(name, label)| (name.as_str(), label.as_str()))
+                .collect();
+            self.place.choices(&pairs);
+            self.known.replace(known);
+        }
+        if let Some(used) = devices.iter().find(|one| one.used) {
+            if self.place.value() != used.name {
+                self.place.set(&used.name);
+            }
+            self.place.clone().help(&used.port);
+        }
+        self.place.set_visible(!devices.is_empty());
+        self.none.set_visible(devices.is_empty());
     }
 }
 
@@ -272,12 +278,13 @@ impl Panel {
             Ok(sound) => sound,
             Err(why) => {
                 self.out.show(&[]);
-                self.out.nothing(&why);
+                self.out.none.clone().help(&why);
                 self.into.show(&[]);
                 self.show_apps(&[]);
                 return;
             }
         };
+        self.out.none.clone().help("");
         self.out.show(&sound.outputs);
         self.into.show(&sound.inputs);
         self.show_apps(&sound.apps);
@@ -289,10 +296,10 @@ impl Panel {
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
     let page = frame.page("sound", &t("Sound", &[]), "");
-    let out = Side::new(&frame, &page, Way::Out);
+    let out = Side::new(&page, Way::Out);
     let playing = Shell::section(&page, &t("Apps", &[]));
     page.heading(&t("Microphone", &[]));
-    let into = Side::new(&frame, &page, Way::In);
+    let into = Side::new(&page, Way::In);
     let modes = Shell::section(&page, &t("Device modes", &[]));
     shell.more(&page, "sound", "pavucontrol");
     let panel = Rc::new(Panel {
