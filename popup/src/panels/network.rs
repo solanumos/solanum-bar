@@ -311,11 +311,10 @@ pub fn build(shell: &Rc<Shell>) {
     let hidden = Row::button(&t("Join a hidden network", &[]), "");
     page.add(&hidden);
     let wired = Shell::section(&page, &t("Wired", &[]));
-    page.heading("");
+    let settings = shell.more(&page, "network", "nm-connection-editor");
     let check = Row::button(&t("Check the connection", &[]), "");
     check.set_visible(there(WIFI));
-    page.add(&check);
-    shell.more(&page, "network", "nm-connection-editor");
+    page.insert_before(&check, &settings);
     let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Panel>| {
         let (pressed, wire) = (weak.clone(), weak.clone());
         Panel {

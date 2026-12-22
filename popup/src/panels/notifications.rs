@@ -158,6 +158,7 @@ pub fn build(shell: &Rc<Shell>) {
             later(|| command(&["history-pop"]), move |_| shell.close());
         }
     });
+    page.heading("");
     page.add(&clear);
     page.add(&last);
     feed(

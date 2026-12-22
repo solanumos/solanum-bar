@@ -325,11 +325,10 @@ impl Shell {
         anchor
     }
 
-    pub fn more(self: &Rc<Self>, page: &Page, settings: &'static str, app: &'static str) {
+    pub fn more(self: &Rc<Self>, page: &Page, settings: &'static str, app: &'static str) -> Row {
         let weak = self.weak();
         page.heading("");
-        let row = Row::button(&t("Settings", &[]), "");
-        page.add(&row.on_change(move |_| {
+        let row = Row::button(&t("Settings", &[]), "").on_change(move |_| {
             let Some(shell) = weak.upgrade() else {
                 return;
             };
@@ -337,7 +336,9 @@ impl Shell {
                 true => shell.leave(SETTINGS, &["open", settings]),
                 false => shell.leave(app, &[]),
             }
-        }));
+        });
+        page.add(&row);
+        row
     }
 
     pub fn leave(&self, program: &str, args: &[&str]) {
