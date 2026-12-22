@@ -30,7 +30,6 @@ pick() {
     "Clear them all") dunstctl close-all && dunstctl history-clear ;;
     "$quiet") dunstctl rule do-not-disturb toggle ;;
   esac
-  pkill -RTMIN+9 -x waybar || true
 }
 
 case "${1:-}" in

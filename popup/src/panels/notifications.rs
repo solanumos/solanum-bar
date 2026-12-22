@@ -36,7 +36,6 @@ fn command(args: &[&str]) -> bool {
     if !worked {
         log::warn(format_args!("dunstctl {} didn't work", args.join(" ")));
     }
-    let _ = Limit::secs(ASKING).capture("pkill", &["-RTMIN+9", "-x", "waybar"]);
     worked
 }
 
