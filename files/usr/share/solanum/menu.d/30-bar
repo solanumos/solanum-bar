@@ -2,3 +2,14 @@ Focus	Focus for 25 minutes	/usr/lib/solanum/bar/focus 25
 Focus	Focus for 50 minutes	/usr/lib/solanum/bar/focus 50
 Focus	Stop the focus timer	/usr/lib/solanum/bar/focus stop	test -e "$HOME/.local/state/solanum/focus"
 Toggle	Hide or show the bar	swaymsg bar solanum mode toggle
+Panels	Sound	solanum-popup sound
+Panels	Network	solanum-popup network
+Panels	Bluetooth	solanum-popup bluetooth
+Panels	Brightness	solanum-popup light
+Panels	Power	solanum-popup power
+Panels	Calendar	solanum-popup calendar
+Panels	Weather	solanum-popup weather
+Panels	Playing	solanum-popup media
+Panels	Notifications	solanum-popup notifications
+Panels	VPN	solanum-popup vpn
+Panels	Phone	solanum-popup phone
