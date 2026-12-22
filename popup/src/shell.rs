@@ -56,6 +56,7 @@ impl Shell {
         panel.add_css_class("panel");
         panel.set_size_request(WIDTH + EDGES, -1);
         panel.set_opacity(UNSEEN);
+        panel.set_can_target(false);
         panel.append(&stack);
         window.set_child(Some(&panel));
         let shell = Rc::new(Shell {
@@ -159,6 +160,7 @@ impl Shell {
         self.room.put(&self.panel, spot);
         self.tallest.set(TALLEST.min(self.room.tallest(spot)));
         self.panel.set_opacity(1.0);
+        self.panel.set_can_target(true);
         self.bar.set(Some(self.room.bar(spot)));
         self.reach();
     }
