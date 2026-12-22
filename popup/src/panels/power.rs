@@ -209,6 +209,7 @@ impl Panel {
             one.health.set_visible(found.is_some());
             one.health.set(&found.unwrap_or_default());
         }
+        top::name(shown.first().map_or(&self.title, |one| &one.charge));
     }
 
     fn graphs(&self, news: &News) {

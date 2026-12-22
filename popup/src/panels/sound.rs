@@ -312,7 +312,7 @@ impl Panel {
             Ok(sound) => (sound, String::new()),
             Err(why) => (Sound::default(), why),
         };
-        self.title.clone().help(&why);
+        top::tell(&self.title, &why);
         self.out.show(&sound.outputs);
         self.into.show(&sound.inputs);
         if !why.is_empty() {

@@ -155,7 +155,7 @@ impl Panel {
             (None, None) => t("There's no light to change here", &[]),
             _ => String::new(),
         };
-        self.title.clone().help(&nothing);
+        top::tell(&self.title, &nothing);
         self.night.set_visible(news.night.is_some());
         if let Some(on) = news.night {
             self.night.set(if on { "yes" } else { "no" });

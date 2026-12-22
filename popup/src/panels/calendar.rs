@@ -294,6 +294,7 @@ fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
 
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
+    shell.window.set_title(Some(&t("Calendar", &[])));
     let look = Look::read();
     let places: Vec<Row> = look
         .zones

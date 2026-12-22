@@ -22,19 +22,24 @@ fn label(text: &str, class: &str) -> gtk::Label {
     label
 }
 
-fn now(weather: &Weather) -> gtk::Box {
+fn now(shell: &Shell, weather: &Weather) -> gtk::Box {
     let units = weather.units;
     let parts = [
         t("Feels like %s°", &[&round(weather.feels)]),
         t("humidity %d%%", &[&weather.humidity]),
         t("wind %s %s", &[&round(weather.wind), &units.speed()]),
     ];
-    let warmth = label(&format!("{}°", round(weather.temperature)), "title");
+    let parts = parts.join(", ");
+    let sky = word(weather.code);
+    let warmth = format!("{}°", round(weather.temperature));
+    let said = [warmth.as_str(), &sky, &parts].join(". ");
+    shell.window.set_title(Some(&said));
+    let warmth = label(&warmth, "title");
     let words = gtk::Box::new(gtk::Orientation::Vertical, 0);
     words.set_hexpand(true);
     words.set_valign(gtk::Align::Center);
-    words.append(&label(&word(weather.code), "sky"));
-    words.append(&label(&parts.join(", "), "help"));
+    words.append(&label(&sky, "sky"));
+    words.append(&label(&parts, "help"));
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 16);
     line.add_css_class("now");
     line.append(&warmth);
@@ -101,7 +106,7 @@ pub fn build(shell: &Rc<Shell>) {
     let words = t("Weather", &[]);
     let weather = Weather::read();
     match &weather {
-        Some(weather) => frame.top().append(&now(weather)),
+        Some(weather) => frame.top().append(&now(shell, weather)),
         None => {
             let why = if on() {
                 "No fresh weather yet"
@@ -109,7 +114,7 @@ pub fn build(shell: &Rc<Shell>) {
                 "The weather is off"
             };
             let title = top::title(&frame, &words);
-            title.help(&t(why, &[]));
+            top::tell(&title, &t(why, &[]));
         }
     }
     let page = frame.page("weather", &words, "");

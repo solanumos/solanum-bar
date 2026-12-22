@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, pango};
 use solanum_common::look::{Frame, Row};
@@ -33,9 +35,23 @@ pub fn put(frame: &Frame, row: &Row) {
     frame.top().add(row);
 }
 
+pub fn name(row: &Row) {
+    let said = RefCell::new(Vec::new());
+    labels(row, &|label| {
+        let part = label.has_css_class("title") || label.has_css_class("help");
+        if part && !label.text().is_empty() {
+            said.borrow_mut().push(label.text().to_string());
+        }
+    });
+    if let Some(window) = row.root().and_downcast::<gtk::Window>() {
+        window.set_title(Some(&said.take().join(". ")));
+    }
+}
+
 pub fn title(frame: &Frame, words: &str) -> Row {
     let row = Row::note(words, "");
     put(frame, &row);
+    name(&row);
     row
 }
 
@@ -51,12 +67,14 @@ pub fn switch(frame: &Frame, words: &str, what: &str) -> Row {
     row.beside(what);
     put(frame, &row);
     works(&row, false);
+    name(&row);
     row
 }
 
 pub fn tell(row: &Row, words: &str) {
     if !row.has_css_class("critical") {
         row.clone().help(words);
+        name(row);
     }
 }
 

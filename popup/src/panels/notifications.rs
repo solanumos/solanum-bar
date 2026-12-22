@@ -174,7 +174,7 @@ pub fn build(shell: &Rc<Shell>) {
                 (Some(_), 0) => t("There are no notifications", &[]),
                 (Some(_), _) => String::new(),
             };
-            title.clone().help(&help);
+            top::tell(&title, &help);
             disturb.set(match news.quiet {
                 Some(true) => "yes",
                 _ => "no",

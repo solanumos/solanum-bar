@@ -11,7 +11,6 @@ use solanum_common::words::t;
 
 use crate::feed::{feed, later};
 use crate::files;
-use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
 use crate::tool::{json, keep, run, words};
@@ -164,7 +163,7 @@ impl Panel {
     }
 
     fn show(&self, news: News) {
-        say(&self.title, None, &self.words(&news));
+        top::tell(&self.title, &self.words(&news));
         self.get.set_visible(!news.installed && there(STORE));
         if news.installed && !news.running && !self.woken.replace(true) {
             later(|| run(PHONE, &words(&["wake"]), None), |_| {});

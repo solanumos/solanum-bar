@@ -220,6 +220,7 @@ impl Media {
             self.page.add(&card.control);
             cards.push(card);
         }
+        top::name(cards.first().map_or(&self.title, |card| &card.about));
         let at = focused.or_else(|| (!self.asked.replace(true)).then_some(0));
         if let Some(card) = at.and_then(|at| cards.get(at).or(cards.first())) {
             card.control.grab_focus();
@@ -239,7 +240,7 @@ pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
     let help = "Music and videos show here while they play";
     let title = top::title(&frame, &t("Nothing is playing", &[]));
-    let title = title.help(&t(help, &[]));
+    top::tell(&title, &t(help, &[]));
     let page = frame.page("media", &t("Playing", &[]), "");
     let media = Media {
         frame,

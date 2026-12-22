@@ -91,7 +91,7 @@ impl Panel {
             Ok(found) if found.is_empty() => t("No VPN yet: add one from its file", &[]),
             Ok(_) => String::new(),
         };
-        say(&self.title, None, &help);
+        top::tell(&self.title, &help);
         self.add.set_sensitive(news.is_ok());
         let items: Vec<Item> = found.iter().map(item).collect();
         for item in items.iter().filter(|item| !item.word.is_empty()) {
