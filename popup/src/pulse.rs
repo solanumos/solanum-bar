@@ -152,6 +152,16 @@ impl Device {
         let loudest = left.max(right).max(1);
         i32::try_from((right - left) * 100 / loudest).ok()
     }
+
+    pub fn leaning(&self, before: i32) -> i32 {
+        let sides = lean(self.percent(), before);
+        let near = |(one, other): (&u32, &u32)| one.abs_diff(*other) <= 1;
+        let kept = self.sides.len() == sides.len() && self.sides.iter().zip(&sides).all(near);
+        match kept {
+            true => before,
+            false => self.balance().unwrap_or(0),
+        }
+    }
 }
 
 impl Sound {
@@ -196,12 +206,17 @@ impl Way {
     }
 }
 
-pub fn lean(percent: u32, balance: i32) -> [String; 2] {
+fn lean(percent: u32, balance: i32) -> [u32; 2] {
     let side = |less: i32| {
         let part = 100 - less.clamp(0, 100).unsigned_abs();
-        format!("{}%", percent * part / 100)
+        (percent * part + 50) / 100
     };
     [side(balance), side(-balance)]
+}
+
+pub fn leant(percent: u32, balance: i32) -> Vec<String> {
+    let sides = lean(percent, balance);
+    sides.iter().map(|side| format!("{side}%")).collect()
 }
 
 fn news() -> Receiver<()> {

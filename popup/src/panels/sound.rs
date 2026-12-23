@@ -8,7 +8,7 @@ use solanum_common::words::t;
 
 use crate::items::more;
 use crate::level::Level;
-use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, lean};
+use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, leant};
 use crate::shell::Shell;
 use crate::tool::{keep, words};
 use crate::top;
@@ -21,6 +21,7 @@ struct Side {
     none: Row,
     loud: Rc<Cell<u32>>,
     leaning: Rc<Cell<i32>>,
+    used: RefCell<String>,
 }
 
 struct Behind {
@@ -69,7 +70,7 @@ impl Side {
             let value = value.unsigned_abs();
             let sides = match lean_now.get() {
                 0 => vec![format!("{value}%")],
-                balance => lean(value, balance).to_vec(),
+                balance => leant(value, balance),
             };
             [words(&[&way.verb("volume"), way.usual()]), sides].concat()
         });
@@ -106,6 +107,7 @@ impl Side {
             none,
             loud,
             leaning,
+            used: RefCell::default(),
         }
     }
 
@@ -114,9 +116,12 @@ impl Side {
         for row in [&self.volume.row, &self.mute] {
             row.set_visible(used.is_some());
         }
-        self.leaning
-            .set(used.and_then(Device::balance).unwrap_or(0));
         if let Some(used) = used {
+            let known = self.used.replace(used.name.clone()) == used.name;
+            self.leaning.set(match known {
+                true => used.leaning(self.leaning.get()),
+                false => used.balance().unwrap_or(0),
+            });
             self.loud.set(used.percent());
             self.volume
                 .show(i32::try_from(used.percent()).unwrap_or(100));
@@ -149,7 +154,7 @@ impl Side {
 }
 
 impl Behind {
-    fn show(&self, sound: &Sound) {
+    fn show(&self, sound: &Sound, leaning: i32) {
         let used = sound.outputs.iter().find(|one| one.used);
         let about = used.map_or(String::new(), |one| match one.port.as_str() {
             "" => one.label.clone(),
@@ -158,7 +163,7 @@ impl Behind {
         self.title.clone().help(&about);
         let balance = used.and_then(Device::balance);
         self.balance.row.set_visible(balance.is_some());
-        self.balance.show(balance.unwrap_or(0));
+        self.balance.show(leaning);
         self.show_cards(&sound.cards);
     }
 
@@ -226,9 +231,10 @@ impl Panel {
         let (title, page) = self.shell.view("output", &t("Output", &[]));
         let row = Row::slider(&t("Balance", &[]), -100.0, 100.0, 10.0, 0.0);
         let row = row.help(&t("Left to right", &[]));
-        let now = self.out.loud.clone();
+        let (now, leaning) = (self.out.loud.clone(), self.out.leaning.clone());
         let balance = Level::new(row, PROGRAM, move |value| {
-            let sides = lean(now.get(), value).to_vec();
+            leaning.set(value);
+            let sides = leant(now.get(), value);
             [words(&[&Way::Out.verb("volume"), Way::Out.usual()]), sides].concat()
         });
         page.add(&balance.row);
@@ -240,7 +246,7 @@ impl Panel {
             modes,
             cards: RefCell::default(),
         };
-        behind.show(&self.heard.borrow());
+        behind.show(&self.heard.borrow(), self.out.leaning.get());
         self.behind.replace(Some(behind));
     }
 
@@ -321,7 +327,7 @@ impl Panel {
         self.show_apps(&sound.apps);
         let mut behind = self.behind.borrow_mut();
         match behind.as_ref().filter(|one| one.title.root().is_some()) {
-            Some(behind) => behind.show(&sound),
+            Some(behind) => behind.show(&sound, self.out.leaning.get()),
             None => *behind = None,
         }
         self.heard.replace(sound);
