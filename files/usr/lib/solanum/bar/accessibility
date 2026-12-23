@@ -11,6 +11,11 @@ reader() {
   pgrep -xu "$(id -u)" orca >/dev/null
 }
 
+sized() {
+  local notices=/usr/share/solanum/reload.d/notifications
+  [[ ! -x $notices ]] || "$notices" >/dev/null 2>&1 || true
+}
+
 show() {
   local on=()
   ! larger || on+=("larger text")
@@ -30,8 +35,8 @@ pick() {
   fi
   picked="$(/usr/lib/solanum/pick accessibility <<<"$rows")" || exit 0
   case "$picked" in
-    "Larger text") gsettings set org.gnome.desktop.interface text-scaling-factor 1.25 ;;
-    "Normal text") gsettings reset org.gnome.desktop.interface text-scaling-factor ;;
+    "Larger text") gsettings set org.gnome.desktop.interface text-scaling-factor 1.25 && sized ;;
+    "Normal text") gsettings reset org.gnome.desktop.interface text-scaling-factor && sized ;;
     "Start the screen reader") setsid -f orca >/dev/null 2>&1 ;;
     "Stop the screen reader") pkill -xu "$(id -u)" orca ;;
   esac
