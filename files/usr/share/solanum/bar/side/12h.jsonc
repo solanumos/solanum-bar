@@ -1,0 +1,7 @@
+{
+  "clock": {
+    "format": "{:%I\n%M\n%p}",
+    "interval": 60,
+    "justify": "center"
+  }
+}

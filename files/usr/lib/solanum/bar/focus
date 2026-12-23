@@ -9,6 +9,19 @@ usage() {
   exit 1
 }
 
+rest() {
+  local file key value minutes=5
+  for file in /usr/share/solanum/bar/focus.conf /etc/solanum/bar/focus.conf "$HOME/.config/solanum/bar/focus.conf"; do
+    [[ -f $file ]] || continue
+    while IFS='=' read -r key value || [[ -n $key ]]; do
+      key="${key//[[:space:]]/}"
+      value="${value//[[:space:]]/}"
+      [[ $key != break || ! $value =~ ^[1-9][0-9]?$ ]] || minutes="$value"
+    done <"$file"
+  done
+  printf '%s\n' "$minutes"
+}
+
 hold() {
   dunstctl rule focus "$1" >/dev/null 2>&1 || true
 }
@@ -36,7 +49,7 @@ stop() {
 }
 
 show() {
-  local phase end length now left mark="" tooltip="A break"
+  local phase end length now left rest mark="" tooltip="A break"
   [[ -f $state ]] || return 0
   exec 9>"$state.lock"
   flock 9
@@ -46,10 +59,11 @@ show() {
   if ((now >= end)); then
     if [[ $phase == focus ]]; then
       hold disable
-      tell "Focus done" "Take a 5-minute break."
-      save break 5 "$length"
+      rest="$(rest)"
+      tell "Focus done" "Take a $rest-minute break."
+      save break "$rest" "$length"
       phase=break
-      end=$((now + 300))
+      end=$((now + rest * 60))
     else
       rm -f "$state"
       tell "Break's over" "Start another focus session from the menu."

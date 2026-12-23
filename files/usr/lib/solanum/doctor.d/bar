@@ -4,7 +4,7 @@ shopt -s nullglob
 
 unit=solanum-bar.service
 modules=/usr/share/solanum/bar/modules.jsonc
-options=("$HOME"/.config/solanum/bar/options/*.jsonc)
+options=("$HOME"/.config/solanum/bar/{options,side}/*.jsonc)
 own=("${options[@]}")
 [[ ! -f $HOME/.config/solanum/bar/config.jsonc ]] || own+=("$HOME/.config/solanum/bar/config.jsonc")
 

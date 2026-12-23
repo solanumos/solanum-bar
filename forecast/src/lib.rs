@@ -10,7 +10,7 @@ use solanum_common::words::t;
 use solanum_common::{fs, log, paths};
 
 pub use sky::word;
-pub use time::{clock, day, now};
+pub use time::{clock, day, half, now, told};
 
 const MOST: u64 = 64 * 1024;
 const FRESH: i64 = 3 * 60 * 60;
