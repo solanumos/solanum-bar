@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::thread;
 
-use solanum_common::paths;
+use solanum_common::{log, paths};
 
 use crate::widget::{News, Widget};
 
@@ -64,12 +64,21 @@ impl Files {
         let files = Files {
             inotify: unsafe { File::from_raw_fd(inotify) },
         };
-        for folder in [paths::state(), paths::cache()] {
-            fs::create_dir_all(&folder)?;
-            files.watch(&folder, PLACED)?;
-        }
+        files.folder(&paths::state())?;
+        files.cache();
         files.recorder();
         Ok(files)
+    }
+
+    fn folder(&self, folder: &Path) -> io::Result<()> {
+        fs::create_dir_all(folder)?;
+        self.watch(folder, PLACED)
+    }
+
+    fn cache(&self) {
+        if let Err(error) = self.folder(&paths::cache()) {
+            log::warn(format_args!("the bar isn't told of the weather: {error}"));
+        }
     }
 
     fn watch(&self, path: &Path, what: u32) -> io::Result<()> {
@@ -94,6 +103,10 @@ impl Files {
             "recording" => {
                 self.recorder();
                 Some(News::Settling(Widget::Recording))
+            }
+            "" if seen.what & libc::IN_IGNORED != 0 => {
+                self.cache();
+                None
             }
             "" if seen.what & RUN != 0 => Some(News::Settling(Widget::Recording)),
             "" if seen.what & REPLACED != 0 => {
