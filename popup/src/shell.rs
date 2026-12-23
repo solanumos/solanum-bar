@@ -11,7 +11,7 @@ use solanum_common::sway::Sway;
 use solanum_common::words::t;
 
 use crate::feed::{Teller, later, stream, working};
-use crate::find::{classed, type_at_once, typed};
+use crate::find::{classed, rows, takes_keys, type_at_once, typed};
 use crate::place::{Room, WIDTH};
 use crate::{renderer, top};
 
@@ -23,6 +23,7 @@ const EDGES: i32 = 4;
 const UNSEEN: f64 = 0.01;
 pub const SETTINGS: &str = "solanum-settings";
 
+type Origin = (gtk::Widget, String);
 type End = Box<dyn FnOnce()>;
 
 pub fn there(program: &str) -> bool {
@@ -35,7 +36,7 @@ pub struct Shell {
     panel: gtk::Box,
     stack: gtk::Stack,
     views: RefCell<Vec<gtk::Widget>>,
-    from: RefCell<Vec<Option<gtk::Widget>>>,
+    from: RefCell<Vec<Option<Origin>>>,
     frames: RefCell<Vec<Frame>>,
     room: Room,
     placed: Cell<bool>,
@@ -275,9 +276,12 @@ impl Shell {
     pub fn frame(&self) -> Frame {
         let frame = Frame::for_panel();
         self.fit(&frame);
-        self.from
-            .borrow_mut()
-            .push(gtk::prelude::RootExt::focus(&self.window));
+        let focus = gtk::prelude::RootExt::focus(&self.window);
+        self.from.borrow_mut().push(focus.map(|focus| {
+            let row = focus.downcast_ref::<Row>().cloned();
+            let row = row.or_else(|| focus.ancestor(Row::static_type()).and_downcast());
+            (focus, row.map_or(String::new(), |row| row.label()))
+        }));
         if let Some(search) = typed::<gtk::SearchEntry>(frame.widget()) {
             type_at_once(&search);
         }
@@ -313,7 +317,7 @@ impl Shell {
         let from = self.from.borrow_mut().pop().flatten();
         if let Some(before) = self.views.borrow().last() {
             self.stack.set_visible_child(before);
-            if !from.is_some_and(|row| row.is_ancestor(before) && row.grab_focus()) {
+            if !self.land(before, from) {
                 before.child_focus(gtk::DirectionType::TabForward);
             }
         }
@@ -321,6 +325,18 @@ impl Shell {
             self.stack.remove(&last);
         }
         true
+    }
+
+    fn land(&self, before: &gtk::Widget, from: Option<Origin>) -> bool {
+        let (focus, label) = from.unzip();
+        if focus.is_some_and(|focus| focus.is_ancestor(before) && focus.grab_focus()) {
+            return true;
+        }
+        let under = classed::<gtk::Box>(before, "sections");
+        let mut under = under.map_or(Vec::new(), |sections| rows(&sections));
+        under.retain(takes_keys);
+        let same = under.iter().find(|row| Some(row.label()) == label);
+        same.or(under.first()).is_some_and(|row| row.grab_focus())
     }
 
     pub fn close(&self) {

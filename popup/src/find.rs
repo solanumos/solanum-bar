@@ -34,6 +34,18 @@ pub fn labels(widget: &impl IsA<gtk::Widget>, act: &impl Fn(&gtk::Label)) {
     }
 }
 
+pub fn rows(widget: &impl IsA<gtk::Widget>) -> Vec<Row> {
+    let widget = widget.upcast_ref::<gtk::Widget>();
+    match widget.downcast_ref::<Row>() {
+        Some(row) => vec![row.clone()],
+        None => children(widget).flat_map(|child| rows(&child)).collect(),
+    }
+}
+
+pub fn takes_keys(row: &Row) -> bool {
+    row.get_visible() && row.is_sensitive() && row.is_focusable()
+}
+
 pub fn say(row: &Row, status: Option<Status>, words: &str) {
     row.clone().help(words).status(status);
 }
