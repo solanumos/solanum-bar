@@ -4,7 +4,7 @@
   "height": 0,
   "modules-left": ["custom/search", "sway/workspaces", "sway/mode"],
   "modules-center": ["mpris", "clock", "custom/focus"],
-  "modules-right": ["custom/recording", "privacy", "custom/awake", "custom/weather", "tray", "group/load", "network", "custom/vpn", "bluetooth", "custom/phone", "pulseaudio", "backlight", "battery", "sway/language", "custom/accessibility", "custom/notifications"],
+  "modules-right": ["custom/recording", "privacy", "custom/awake", "custom/weather", "tray", "group/load", "network", "custom/vpn", "bluetooth", "custom/phone", "pulseaudio", "battery", "custom/power", "sway/language", "custom/accessibility", "custom/notifications"],
   "mpris": {
     "format": "PLAYS",
     "format-paused": "PAUSED"

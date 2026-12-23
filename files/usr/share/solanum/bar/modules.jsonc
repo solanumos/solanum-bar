@@ -141,6 +141,13 @@
     "on-click": "solanum-popup power",
     "on-click-right": "solanum-launcher system"
   },
+  "custom/power": {
+    "exec": "/usr/lib/solanum/bar/power",
+    "interval": "once",
+    "tooltip": false,
+    "on-click": "solanum-popup power",
+    "on-click-right": "solanum-launcher system"
+  },
   "power-profiles-daemon": {
     "format": "{icon}",
     "format-icons": {
