@@ -354,6 +354,7 @@ pub fn build(shell: &Rc<Shell>) {
         })
         .collect();
     let grid = gtk::Grid::builder()
+        .accessible_role(gtk::AccessibleRole::Group)
         .column_homogeneous(true)
         .focusable(true)
         .build();
