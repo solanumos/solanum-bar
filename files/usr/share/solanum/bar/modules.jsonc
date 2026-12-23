@@ -30,6 +30,7 @@
     "format": "{dynamic}",
     "format-paused": "PAUSED {dynamic}",
     "dynamic-len": 40,
+    "max-length": 64,
     "tooltip-format": "{player}: {dynamic}",
     "on-click": "solanum-popup media",
     "on-click-middle": "playerctl play-pause",
