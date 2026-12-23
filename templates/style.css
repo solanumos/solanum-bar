@@ -27,10 +27,13 @@ window#waybar.left {
 }
 
 .modules-left > widget > *,
-.modules-center > widget > *,
+.modules-center > widget > * {
+  padding: 0 8px;
+}
+
 .modules-right > widget > *,
 #load > widget > * {
-  padding: 0 8px;
+  padding: 0 12px;
 }
 
 #load {
