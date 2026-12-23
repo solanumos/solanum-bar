@@ -108,6 +108,7 @@ impl Files {
             "focus" => Some(News::Changed(Widget::Focus)),
             "weather.json" => Some(News::Changed(Widget::Weather)),
             "awake" => Some(News::Changed(Widget::Awake)),
+            "read" => Some(News::Changed(Widget::Notifications)),
             "recording" => {
                 self.recorder();
                 Some(News::Settling(Widget::Recording))

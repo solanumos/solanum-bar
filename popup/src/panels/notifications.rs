@@ -1,15 +1,16 @@
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 use solanum_common::bus::Bus;
 use solanum_common::bus::dunst::{Dunst, Note, Urgency};
-use solanum_common::log;
 use solanum_common::look::Row;
 use solanum_common::look::gtk::pango;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
+use solanum_common::{fs, log, paths};
 
 use crate::feed::{follow, later};
 use crate::items::{Item, Items};
@@ -23,6 +24,8 @@ const EVERY: Duration = Duration::from_secs(5);
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const COMMANDS: &str = "org.dunstproject.cmd0";
+const UPTIME: &str = "/proc/uptime";
+const READ: &str = "bar/read";
 const APART: [&str; 4] = ["br", "p", "div", "li"];
 const TAGS: [&str; 29] = [
     "a", "b", "i", "u", "s", "ul", "ol", "span", "img", "strong", "em", "tt", "code", "pre", "big",
@@ -32,6 +35,7 @@ const LONGEST: usize = 240;
 const MOST: usize = 50;
 
 struct News {
+    at: Option<u64>,
     quiet: Option<bool>,
     notes: Option<Vec<Note>>,
 }
@@ -59,8 +63,15 @@ fn quiet() -> Option<bool> {
     rule["enabled"]["data"].as_bool()
 }
 
+fn now() -> Option<u64> {
+    let text = std::fs::read_to_string(UPTIME).ok()?;
+    let up: f64 = text.split_whitespace().next()?.parse().ok()?;
+    Some((up * 1e6) as u64)
+}
+
 fn read(bus: Option<&Bus>) -> News {
     News {
+        at: now(),
         quiet: quiet(),
         notes: bus.and_then(|bus| Dunst::new(bus).history().ok()),
     }
@@ -182,6 +193,15 @@ fn dismiss(id: &str) {
     );
 }
 
+fn mark(at: u64) {
+    let path = paths::runtime().join(READ);
+    let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    let kept = folder.and_then(|()| fs::write(&path, format!("{at}\n").as_bytes()));
+    if let Err(error) = kept {
+        log::warn(format_args!("the bar still calls them unread: {error}"));
+    }
+}
+
 pub fn build(shell: &Rc<Shell>) {
     let frame = shell.frame();
     let words = t("Notifications", &[]);
@@ -210,6 +230,13 @@ pub fn build(shell: &Rc<Shell>) {
     page.heading("");
     page.add(&clear);
     page.add(&last);
+    let seen = Rc::new(Cell::new(None));
+    let read_until = seen.clone();
+    shell.at_the_end(move || {
+        if let Some(at) = read_until.get() {
+            mark(at);
+        }
+    });
     shell.feed(
         |teller| {
             let bus = Bus::session().ok();
@@ -233,6 +260,9 @@ pub fn build(shell: &Rc<Shell>) {
             items.show(&all);
             clear.set_visible(!notes.is_empty());
             last.set_visible(!notes.is_empty());
+            if !notes.is_empty() {
+                seen.set(news.at);
+            }
         },
     );
 }
