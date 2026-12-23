@@ -5,6 +5,7 @@ pub enum Widget {
     Vpn,
     Phone,
     Focus,
+    Weather,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -16,12 +17,13 @@ pub enum News {
 }
 
 impl Widget {
-    pub const ALL: [Widget; 5] = [
+    pub const ALL: [Widget; 6] = [
         Widget::Recording,
         Widget::Notifications,
         Widget::Vpn,
         Widget::Phone,
         Widget::Focus,
+        Widget::Weather,
     ];
 
     pub fn signal(self) -> libc::c_int {
@@ -31,6 +33,7 @@ impl Widget {
             Widget::Vpn => 11,
             Widget::Phone => 12,
             Widget::Focus => 13,
+            Widget::Weather => 10,
         };
         libc::SIGRTMIN() + number
     }

@@ -64,9 +64,10 @@ impl Files {
         let files = Files {
             inotify: unsafe { File::from_raw_fd(inotify) },
         };
-        let folder = paths::state();
-        fs::create_dir_all(&folder)?;
-        files.watch(&folder, PLACED)?;
+        for folder in [paths::state(), paths::cache()] {
+            fs::create_dir_all(&folder)?;
+            files.watch(&folder, PLACED)?;
+        }
         files.recorder();
         Ok(files)
     }
@@ -89,6 +90,7 @@ impl Files {
     fn told(&self, seen: &Seen) -> Option<News> {
         match seen.name.as_str() {
             "focus" => Some(News::Changed(Widget::Focus)),
+            "weather.json" => Some(News::Changed(Widget::Weather)),
             "recording" => {
                 self.recorder();
                 Some(News::Settling(Widget::Recording))

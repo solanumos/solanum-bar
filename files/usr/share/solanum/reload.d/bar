@@ -26,11 +26,8 @@ for process in /proc/[0-9]*; do
   [ "$ready" -le $((begin + 300)) ] || continue
   rest=$((ready - $(now)))
   [ "$rest" -le 0 ] || sleep "$((rest / 100)).$((rest / 10 % 10))$((rest % 10))"
-  tries=50
-  until rests "$process" || [ "$tries" = 0 ]; do
-    sleep 0.01
-    tries=$((tries - 1))
-  done
+  late=$(($(now) + 50))
+  until rests "$process" || [ "$(now)" -ge "$late" ]; do sleep 0.01; done
   kill -USR2 "${process#/proc/}" 2>/dev/null && now >"$stamp"
 done
 exit 0

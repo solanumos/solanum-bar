@@ -7,5 +7,4 @@ publish.workspace = true
 
 [dependencies]
 solanum-common = { workspace = true, features = ["bus"] }
-bar-signals.workspace = true
 libc.workspace = true

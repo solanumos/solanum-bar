@@ -1,13 +1,6 @@
-use std::fs;
-use std::os::unix::fs::MetadataExt;
-
 use bar_forecast::{Weather, day, round, word};
-use bar_signals::takes;
 use serde_json::json;
 use solanum_common::words::t;
-
-const WAYBAR: &str = "waybar";
-const SIGNAL: libc::c_int = 10;
 
 fn lines(weather: &Weather) -> Vec<String> {
     let (degrees, speed) = (weather.units.degrees(), weather.units.speed());
@@ -40,19 +33,4 @@ pub fn show() {
         "{}",
         json!({"text": warmth, "alt": warmth, "tooltip": lines(&weather).join("\n")})
     );
-}
-
-pub fn poke() {
-    let owner = unsafe { libc::geteuid() };
-    let signal = libc::SIGRTMIN() + SIGNAL;
-    for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
-        let Ok(pid) = entry.file_name().to_string_lossy().parse::<libc::pid_t>() else {
-            continue;
-        };
-        let ours = fs::metadata(entry.path()).is_ok_and(|info| info.uid() == owner);
-        let name = fs::read_to_string(entry.path().join("comm")).unwrap_or_default();
-        if ours && name.trim_end() == WAYBAR && takes(&entry.path(), signal) {
-            unsafe { libc::kill(pid, signal) };
-        }
-    }
 }
