@@ -201,9 +201,21 @@ impl Items {
         entries.first().map(|entry| entry.row.clone())
     }
 
+    fn forgive(&self, all: &[Entry], items: &[Item]) {
+        let mut notes = self.notes.borrow_mut();
+        for Entry { item: old, .. } in all.iter().filter(|entry| !entry.item.on) {
+            let works = items.iter().any(|item| item.id == old.id && item.on);
+            let failed = |(status, _): &(Status, String)| *status == Status::Fail;
+            if works && notes.get(&old.id).is_some_and(failed) {
+                notes.remove(&old.id);
+            }
+        }
+    }
+
     pub fn show(&self, items: &[Item]) {
         let stays = |entry: &Entry| items.iter().any(|item| item.id == entry.item.id);
         let all = self.entries.take();
+        self.forgive(&all, items);
         if let Some(at) = all.iter().position(|entry| entry.row.has_focus()) {
             let (before, after) = (&all[..at], &all[at..]);
             let next = after

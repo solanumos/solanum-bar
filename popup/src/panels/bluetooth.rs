@@ -235,16 +235,20 @@ impl Panel {
         page.add(&trust.on_change(move |value| {
             if let Some(row) = own.upgrade() {
                 let (bus, path, on) = (on_bus.clone(), path.clone(), value == "yes");
-                kept(&row, move || bus.set(SERVICE, &path, DEVICE, "Trusted", on));
+                kept(&row, "", move || {
+                    bus.set(SERVICE, &path, DEVICE, "Trusted", on)
+                });
             }
         }));
-        let name = Row::text(&t("Your name for it", &[]), &device.name);
-        let name = name.help(&t("Nothing gives it its own name back", &[]));
+        let help = t("Nothing gives it its own name back", &[]);
+        let name = Row::text(&t("Your name for it", &[]), &device.name).help(&help);
         let (own, on_bus, path) = (name.downgrade(), bus.clone(), device.path.clone());
         page.add(&name.on_change(move |value| {
             if let Some(row) = own.upgrade() {
                 let (bus, path, name) = (on_bus.clone(), path.clone(), value.trim().to_string());
-                kept(&row, move || bus.set(SERVICE, &path, DEVICE, ALIAS, name));
+                kept(&row, &help, move || {
+                    bus.set(SERVICE, &path, DEVICE, ALIAS, name)
+                });
             }
         }));
         if there(SENDER) {
@@ -296,12 +300,13 @@ fn forget(shell: &Rc<Shell>, row: &Row, bus: &Bus, device: &Device) {
     );
 }
 
-fn kept(row: &Row, work: impl FnOnce() -> io::Result<()> + Send + 'static) {
-    let row = row.clone();
+fn kept(row: &Row, help: &str, work: impl FnOnce() -> io::Result<()> + Send + 'static) {
+    let (row, help) = (row.clone(), help.to_string());
     later(
         move || work().map_err(|error| why(&error)),
         move |done| match done {
-            Ok(()) => row.status(None),
+            Ok(()) if row.has_css_class("critical") => say(&row, None, &help),
+            Ok(()) => {}
             Err(why) => say(&row, Some(Status::Fail), &why),
         },
     );
@@ -309,8 +314,8 @@ fn kept(row: &Row, work: impl FnOnce() -> io::Result<()> + Send + 'static) {
 
 type Change = fn(&Bus, &Adapter, &str) -> io::Result<()>;
 
-fn changes(panel: &Rc<Panel>, row: &Row, change: Change) {
-    let (weak, own) = (Rc::downgrade(panel), row.downgrade());
+fn changes(panel: &Rc<Panel>, row: &Row, help: &str, change: Change) {
+    let (weak, own, help) = (Rc::downgrade(panel), row.downgrade(), help.to_string());
     row.clone().on_change(move |value| {
         let (Some(panel), Some(row)) = (weak.upgrade(), own.upgrade()) else {
             return;
@@ -318,7 +323,7 @@ fn changes(panel: &Rc<Panel>, row: &Row, change: Change) {
         let news = panel.news.borrow();
         if let (Some(bus), Some(adapter)) = (news.bus.clone(), news.adapter.clone()) {
             let value = value.to_string();
-            kept(&row, move || change(&bus, &adapter, &value));
+            kept(&row, &help, move || change(&bus, &adapter, &value));
         }
     });
 }
@@ -329,13 +334,17 @@ pub fn build(shell: &Rc<Shell>) {
     let toggle = top::switch(&frame, &title, "");
     let page = frame.page("bluetooth", &title, "");
     let above = Shell::section(&page, "");
-    let look = Row::toggle(&t("Look for new devices", &[]), false)
-        .help(&t("Put the device in pairing mode first", &[]));
+    let words = [
+        "Put the device in pairing mode first",
+        "Phones and computers find this one for 3 minutes",
+        "What others see",
+    ];
+    let words = words.map(|words| t(words, &[]));
+    let look = Row::toggle(&t("Look for new devices", &[]), false).help(&words[0]);
     page.add(&look);
     page.heading(&t("This computer", &[]));
-    let visible = Row::toggle(&t("Visible to others", &[]), false)
-        .help(&t("Phones and computers find this one for 3 minutes", &[]));
-    let name = Row::text(&t("Name", &[]), "").help(&t("What others see", &[]));
+    let visible = Row::toggle(&t("Visible to others", &[]), false).help(&words[1]);
+    let name = Row::text(&t("Name", &[]), "").help(&words[2]);
     page.add(&visible);
     page.add(&name);
     shell.more(&page, "bluetooth", "blueman-manager");
@@ -357,16 +366,16 @@ pub fn build(shell: &Rc<Shell>) {
             asked: Cell::new(false),
         }
     });
-    changes(&panel, &toggle, |bus, adapter, value| {
+    changes(&panel, &toggle, "", |bus, adapter, value| {
         Bluez::new(bus).power(adapter, value == "yes")
     });
-    changes(&panel, &look, |bus, adapter, value| {
+    changes(&panel, &look, &words[0], |bus, adapter, value| {
         Bluez::new(bus).discover(adapter, value == "yes")
     });
-    changes(&panel, &visible, |bus, adapter, value| {
+    changes(&panel, &visible, &words[1], |bus, adapter, value| {
         bus.set(SERVICE, &adapter.path, ADAPTER, FINDABLE, value == "yes")
     });
-    changes(&panel, &name, |bus, adapter, value| {
+    changes(&panel, &name, &words[2], |bus, adapter, value| {
         bus.set(SERVICE, &adapter.path, ADAPTER, ALIAS, value.trim())
     });
     shell.feed(
