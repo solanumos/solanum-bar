@@ -181,6 +181,13 @@ impl Media {
         let (back, next) = (t("Back", &[]), t("Next", &[]));
         step(&row, player, Control::Previous, &back, true);
         step(&row, player, Control::Next, &next, false);
+        let space = t("play or pause", &[]);
+        let across = match (player.can_previous, player.can_next) {
+            (true, true) => Some(("Left Right", t("back, next", &[]))),
+            (true, false) => Some(("Left", t("back", &[]))),
+            (false, true) => Some(("Right", t("next", &[]))),
+            (false, false) => None,
+        };
         let keys = gtk::EventControllerKey::new();
         let player = player.clone();
         keys.connect_key_pressed(move |_, key, _, _| {
@@ -194,8 +201,11 @@ impl Media {
             glib::Propagation::Stop
         });
         row.add_controller(keys);
-        let words = [t("play or pause", &[]), t("back, next", &[])];
-        let pairs = [("Space", words[0].as_str()), ("Left Right", &words[1])];
+        let across = across.iter().map(|(keys, does)| (*keys, does.as_str()));
+        let pairs: Vec<(&str, &str)> = [("Space", space.as_str())]
+            .into_iter()
+            .chain(across)
+            .collect();
         self.frame.hints(&row, &pairs);
         row
     }

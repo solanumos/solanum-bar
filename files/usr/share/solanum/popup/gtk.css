@@ -184,3 +184,7 @@ window.popup label.time {
   color: var(--soft);
   font-feature-settings: "tnum";
 }
+
+window.popup list.rows > row button:disabled {
+  box-shadow: none;
+}
