@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::io;
+use std::rc::Rc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -7,10 +8,12 @@ use futures_channel::mpsc;
 use futures_util::StreamExt;
 use solanum_common::bus::Watch;
 use solanum_common::log;
+use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{gio, glib};
 
 const SETTLE: Duration = Duration::from_millis(60);
 const LONGEST: Duration = Duration::from_millis(400);
+const PATIENCE: Duration = Duration::from_secs(330);
 
 thread_local! {
     static JOBS: Cell<usize> = const { Cell::new(0) };
@@ -40,11 +43,29 @@ pub fn feed<T: Send + 'static>(
     });
 }
 
+fn stay() -> impl FnOnce() {
+    let held = Rc::new(Cell::new(gio::Application::default().map(|app| app.hold())));
+    let end = Rc::new(Cell::new(None));
+    let (late, own) = (held.clone(), end.clone());
+    let id = glib::timeout_add_local_once(PATIENCE, move || {
+        own.take();
+        late.take();
+    });
+    end.set(Some(id));
+    move || {
+        held.take();
+        if let Some(id) = end.take() {
+            id.remove();
+        }
+    }
+}
+
 pub fn later<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + 'static,
 ) {
     JOBS.with(|jobs| jobs.set(jobs.get() + 1));
+    let leave = stay();
     glib::spawn_future_local(async move {
         let result = gio::spawn_blocking(work).await;
         JOBS.with(|jobs| jobs.set(jobs.get() - 1));
@@ -52,6 +73,7 @@ pub fn later<T: Send + 'static>(
             Ok(result) => done(result),
             Err(_) => log::error("a job for the panel ended early"),
         }
+        leave();
     });
 }
 
