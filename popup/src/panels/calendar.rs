@@ -308,13 +308,22 @@ fn head(calendar: &Rc<Calendar>) -> gtk::Box {
     head
 }
 
+fn letter(key: gdk::Key, held: gdk::ModifierType) -> bool {
+    let command = gdk::ModifierType::CONTROL_MASK
+        | gdk::ModifierType::ALT_MASK
+        | gdk::ModifierType::SUPER_MASK;
+    let sign = key.to_unicode().is_some_and(|sign| !sign.is_control());
+    sign && !held.intersects(command)
+}
+
 fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let weak = Rc::downgrade(calendar);
-    keys.connect_key_pressed(move |_, key, _, _| {
+    keys.connect_key_pressed(move |_, key, _, held| {
         let calendar = weak.upgrade();
-        glib::Propagation::from(calendar.is_some_and(|calendar| calendar.key(key)))
+        let done = calendar.is_some_and(|calendar| calendar.key(key));
+        glib::Propagation::from(done || letter(key, held))
     });
     calendar.grid.add_controller(keys);
     let words = [t("days", &[]), t("months", &[]), t("today", &[])];
