@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use solanum_common::log;
 use solanum_common::look::Row;
+use solanum_common::look::gtk;
 use solanum_common::look::gtk::prelude::*;
-use solanum_common::look::gtk::{self, gdk};
 
 use crate::feed::later;
 use crate::find::typed;
@@ -80,12 +80,8 @@ impl Level {
     }
 
     fn held(&self) -> bool {
-        let pressed = self.scale.as_ref().is_some_and(|scale| {
-            let display = scale.display();
-            let pointer = display.default_seat().and_then(|seat| seat.pointer());
-            let buttons = pointer.map(|pointer| pointer.modifier_state());
-            buttons.is_some_and(|state| state.contains(gdk::ModifierType::BUTTON1_MASK))
-        });
+        let active = |scale: &gtk::Scale| scale.state_flags().contains(gtk::StateFlags::ACTIVE);
+        let pressed = self.scale.as_ref().is_some_and(active);
         let touched = self.touched.get();
         pressed || self.sending.get() || touched.is_some_and(|at| at.elapsed() < HELD)
     }
