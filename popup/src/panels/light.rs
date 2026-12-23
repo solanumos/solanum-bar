@@ -1,6 +1,5 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::thread;
 use std::time::Duration;
 
 use solanum_common::look::gtk::prelude::*;
@@ -8,7 +7,6 @@ use solanum_common::look::{Page, Row};
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 
-use crate::feed::feed;
 use crate::level::Level;
 use crate::shell::{SETTINGS, Shell, there};
 use crate::tool::{keep, words};
@@ -191,7 +189,7 @@ pub fn build(shell: &Rc<Shell>) {
         night: night_row,
         asked: Cell::new(false),
     };
-    feed(
+    shell.feed(
         |teller| {
             let settings = there(SETTINGS);
             loop {
@@ -203,7 +201,7 @@ pub fn build(shell: &Rc<Shell>) {
                 if !teller.tell(news) {
                     return;
                 }
-                thread::sleep(EVERY);
+                teller.rest(EVERY);
             }
         },
         move |news| panel.show(&news),

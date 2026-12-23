@@ -12,7 +12,7 @@ use solanum_common::run::Limit;
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use crate::feed::{feed, follow, later};
+use crate::feed::{follow, later};
 use crate::find::{say, typed};
 use crate::graph::{DAY, Graph, WEEK};
 use crate::shell::{SETTINGS, Shell, there};
@@ -369,7 +369,7 @@ pub fn build(shell: &Rc<Shell>) {
         }
     });
     panel.limits();
-    feed(
+    shell.feed(
         |teller| {
             let bus = Bus::system().ok();
             let open = || Upower::new(&Bus::system()?).watch();

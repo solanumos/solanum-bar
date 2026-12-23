@@ -6,7 +6,6 @@ use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Frame, Page, Row};
 use solanum_common::words::t;
 
-use crate::feed::feed;
 use crate::items::more;
 use crate::level::Level;
 use crate::pulse::{self, App, Card, Device, PROGRAM, Sound, Way, lean};
@@ -368,7 +367,7 @@ pub fn build(shell: &Rc<Shell>) {
             panel.output();
         }
     });
-    feed(
+    shell.feed(
         |teller| pulse::follow(&teller),
         move |sound| panel.show(sound),
     );

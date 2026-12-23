@@ -1,6 +1,5 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::thread;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -9,7 +8,7 @@ use solanum_common::look::{self, Page, Row};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use crate::feed::{feed, later};
+use crate::feed::later;
 use crate::files;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
@@ -319,10 +318,10 @@ pub fn build(shell: &Rc<Shell>) {
             asked: Cell::new(false),
         }
     });
-    feed(
+    shell.feed(
         |teller| {
             while teller.tell(read()) {
-                thread::sleep(EVERY);
+                teller.rest(EVERY);
             }
         },
         move |news| panel.show(news),

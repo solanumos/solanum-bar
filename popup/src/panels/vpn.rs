@@ -10,7 +10,7 @@ use solanum_common::look::{self, Row};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use crate::feed::{feed, follow, later};
+use crate::feed::{follow, later};
 use crate::files;
 use crate::find::say;
 use crate::items::{Act, Item, Items};
@@ -225,7 +225,7 @@ pub fn build(shell: &Rc<Shell>) {
             asked: Cell::new(false),
         }
     });
-    feed(
+    shell.feed(
         |teller| {
             let open = || NetworkManager::new(&Bus::system()?).watch();
             follow(&teller, EVERY, open, read);

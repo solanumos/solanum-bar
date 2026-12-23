@@ -10,7 +10,7 @@ use solanum_common::look::{self, Row};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use crate::feed::{feed, follow, later};
+use crate::feed::{follow, later};
 use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
@@ -368,7 +368,7 @@ pub fn build(shell: &Rc<Shell>) {
     changes(&panel, &name, |bus, adapter, value| {
         bus.set(SERVICE, &adapter.path, ADAPTER, ALIAS, value.trim())
     });
-    feed(
+    shell.feed(
         |teller| {
             let bus = Bus::system().ok();
             let open = || Bluez::new(&Bus::system()?).watch();

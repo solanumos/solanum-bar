@@ -13,7 +13,7 @@ use solanum_common::look::gtk::prelude::*;
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use crate::feed::{feed, follow, later};
+use crate::feed::{follow, later};
 use crate::find::say;
 use crate::items::{Act, Item, Items};
 use crate::shell::{Shell, there};
@@ -356,7 +356,7 @@ pub fn build(shell: &Rc<Shell>) {
             details::check(&shell);
         }
     });
-    feed(
+    shell.feed(
         |teller| {
             let bus = Bus::system().ok();
             let mut scanned = None;

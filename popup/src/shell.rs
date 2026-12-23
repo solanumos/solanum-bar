@@ -10,7 +10,7 @@ use solanum_common::look::{self, Frame, Layer, Page, Row};
 use solanum_common::sway::Sway;
 use solanum_common::words::t;
 
-use crate::feed::{later, working};
+use crate::feed::{Teller, later, stream, working};
 use crate::find::{classed, type_at_once, typed};
 use crate::place::{Room, WIDTH};
 use crate::{renderer, top};
@@ -22,6 +22,8 @@ const LEAST: i32 = 120;
 const EDGES: i32 = 4;
 const UNSEEN: f64 = 0.01;
 pub const SETTINGS: &str = "solanum-settings";
+
+type End = Box<dyn FnOnce()>;
 
 pub fn there(program: &str) -> bool {
     let folders = std::env::var_os("PATH").unwrap_or_default();
@@ -41,6 +43,7 @@ pub struct Shell {
     others: RefCell<Vec<i64>>,
     hidden: Cell<bool>,
     bar: Cell<Option<cairo::RectangleInt>>,
+    ends: RefCell<Vec<End>>,
 }
 
 impl Shell {
@@ -72,6 +75,7 @@ impl Shell {
             others: RefCell::default(),
             hidden: Cell::new(false),
             bar: Cell::new(None),
+            ends: RefCell::default(),
         });
         shell.listen();
         shell
@@ -138,7 +142,11 @@ impl Shell {
         self.window.add_controller(keys);
         let weak = self.weak();
         self.window.connect_close_request(move |_| {
-            let back = weak.upgrade().is_some_and(|shell| shell.back());
+            let shell = weak.upgrade();
+            let back = shell.as_ref().is_some_and(|shell| shell.back());
+            if let Some(shell) = shell.filter(|_| !back) {
+                shell.end();
+            }
             glib::Propagation::from(back)
         });
     }
@@ -316,7 +324,27 @@ impl Shell {
     }
 
     pub fn close(&self) {
+        self.end();
         self.window.destroy();
+    }
+
+    fn end(&self) {
+        for act in self.ends.take() {
+            act();
+        }
+    }
+
+    pub fn at_the_end(&self, act: impl FnOnce() + 'static) {
+        self.ends.borrow_mut().push(Box::new(act));
+    }
+
+    pub fn feed<T: Send + 'static>(
+        &self,
+        read: impl FnOnce(Teller<T>) + Send + 'static,
+        show: impl Fn(T) + 'static,
+    ) {
+        let stream = stream(read, show);
+        self.at_the_end(move || stream.abort());
     }
 
     pub fn section(page: &Page, heading: &str) -> Row {

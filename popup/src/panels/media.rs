@@ -10,7 +10,7 @@ use solanum_common::look::gtk::{self, gdk, gio, glib};
 use solanum_common::look::{Frame, Page, Row};
 use solanum_common::words::t;
 
-use crate::feed::{feed, follow, later};
+use crate::feed::{follow, later};
 use crate::find::classed;
 use crate::items::press;
 use crate::shell::Shell;
@@ -249,7 +249,7 @@ pub fn build(shell: &Rc<Shell>) {
         cards: RefCell::default(),
         asked: Cell::new(false),
     };
-    feed(
+    shell.feed(
         |teller| {
             let bus = Bus::session();
             let read = || {

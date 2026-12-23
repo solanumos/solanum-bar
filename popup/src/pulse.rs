@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -218,10 +218,10 @@ fn news() -> Receiver<()> {
             Ok(())
         });
     }
+    let Ok(mut child) = command.spawn() else {
+        return given;
+    };
     thread::spawn(move || {
-        let Ok(mut child) = command.spawn() else {
-            return;
-        };
         if let Some(lines) = child.stdout.take() {
             for _ in BufReader::new(lines).lines().map_while(Result::ok) {
                 if send.send(()).is_err() {
@@ -238,10 +238,15 @@ fn news() -> Receiver<()> {
 pub fn follow(teller: &Teller<Result<Sound, String>>) {
     let news = news();
     while teller.tell(Sound::read()) {
-        match news.recv_timeout(EVERY) {
-            Ok(()) => while news.recv_timeout(SETTLE).is_ok() {},
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => thread::sleep(EVERY),
+        let came = teller.wait(EVERY, |slice| match news.recv_timeout(slice) {
+            Ok(()) => Ok(Some(())),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Disconnected) => Err(io::ErrorKind::BrokenPipe.into()),
+        });
+        match came {
+            Ok(Some(())) => while news.recv_timeout(SETTLE).is_ok() {},
+            Ok(None) => {}
+            Err(_) => teller.rest(EVERY),
         }
     }
 }

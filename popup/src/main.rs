@@ -75,29 +75,17 @@ fn without_readers() {
 
 fn toggle(app: &gtk::Application, open: &Open, name: &str) {
     let before = open.take();
-    let same = before.as_ref().is_some_and(|(old, shell)| {
+    let same = before.is_some_and(|(old, shell)| {
+        let open = shell.window.is_visible();
         shell.close();
-        old == name
+        open && old == name
     });
     let Some(build) = panels::find(name).filter(|_| !same) else {
         return;
     };
     let shell = Shell::open(app);
     shell.window.set_title(Some(&t("Panel", &[])));
-    let weak = Rc::downgrade(open);
-    shell.window.connect_destroy(move |window| {
-        if let Some(open) = weak.upgrade() {
-            let gone = open
-                .borrow()
-                .as_ref()
-                .is_some_and(|(_, shell)| shell.window == *window);
-            if gone {
-                open.take();
-            }
-        }
-    });
     build(&shell);
-    others::watch(&shell);
     shell.window.present();
     open.replace(Some((name.to_string(), shell)));
 }
@@ -122,6 +110,15 @@ fn main() -> glib::ExitCode {
         .build();
     look::start(&app, "popup");
     let open = Open::default();
+    let front = open.clone();
+    app.connect_startup(move |_| {
+        let front = front.clone();
+        others::watch(move || {
+            let front = front.borrow();
+            let shell = front.as_ref().map(|(_, shell)| shell.clone());
+            shell.filter(|shell| shell.window.is_visible())
+        });
+    });
     app.connect_command_line(move |app, line| {
         let args = line.arguments();
         let name = args.get(1).and_then(|name| name.to_str());

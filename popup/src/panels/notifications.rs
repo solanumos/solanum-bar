@@ -11,7 +11,7 @@ use solanum_common::look::gtk::prelude::*;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 
-use crate::feed::{feed, follow, later};
+use crate::feed::{follow, later};
 use crate::items::{Item, Items};
 use crate::shell::Shell;
 use crate::top;
@@ -161,7 +161,7 @@ pub fn build(shell: &Rc<Shell>) {
     page.heading("");
     page.add(&clear);
     page.add(&last);
-    feed(
+    shell.feed(
         |teller| {
             let bus = Bus::session().ok();
             let open = || Dunst::new(&Bus::session()?).watch();

@@ -278,8 +278,11 @@ fn head(calendar: &Rc<Calendar>) -> gtk::Box {
 fn keys(frame: &Frame, calendar: &Rc<Calendar>) {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-    let kept = calendar.clone();
-    keys.connect_key_pressed(move |_, key, _, _| glib::Propagation::from(kept.key(key)));
+    let weak = Rc::downgrade(calendar);
+    keys.connect_key_pressed(move |_, key, _, _| {
+        let calendar = weak.upgrade();
+        glib::Propagation::from(calendar.is_some_and(|calendar| calendar.key(key)))
+    });
     calendar.grid.add_controller(keys);
     let words = [t("days", &[]), t("months", &[]), t("today", &[])];
     frame.hints(
@@ -338,8 +341,9 @@ pub fn build(shell: &Rc<Shell>) {
             grid.grab_focus();
         });
     });
-    glib::timeout_add_local(TICK, move || {
+    let ticks = glib::timeout_add_local(TICK, move || {
         calendar.tick();
         glib::ControlFlow::Continue
     });
+    shell.at_the_end(move || ticks.remove());
 }

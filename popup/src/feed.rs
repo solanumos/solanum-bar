@@ -14,6 +14,7 @@ use solanum_common::look::gtk::{gio, glib};
 const SETTLE: Duration = Duration::from_millis(60);
 const LONGEST: Duration = Duration::from_millis(400);
 const PATIENCE: Duration = Duration::from_secs(330);
+const SLICE: Duration = Duration::from_millis(500);
 
 thread_local! {
     static JOBS: Cell<usize> = const { Cell::new(0) };
@@ -25,12 +26,35 @@ impl<T> Teller<T> {
     pub fn tell(&self, news: T) -> bool {
         self.0.unbounded_send(news).is_ok()
     }
+
+    pub fn wait<N>(
+        &self,
+        long: Duration,
+        mut next: impl FnMut(Duration) -> io::Result<Option<N>>,
+    ) -> io::Result<Option<N>> {
+        let until = Instant::now() + long;
+        while !self.0.is_closed() {
+            let left = until.saturating_duration_since(Instant::now());
+            let news = next(left.min(SLICE))?;
+            if news.is_some() || left.is_zero() {
+                return Ok(news);
+            }
+        }
+        Ok(None)
+    }
+
+    pub fn rest(&self, long: Duration) {
+        let _ = self.wait(long, |slice| {
+            thread::sleep(slice);
+            Ok(None::<()>)
+        });
+    }
 }
 
-pub fn feed<T: Send + 'static>(
+pub fn stream<T: Send + 'static>(
     read: impl FnOnce(Teller<T>) + Send + 'static,
     show: impl Fn(T) + 'static,
-) {
+) -> glib::JoinHandle<()> {
     let (send, mut given) = mpsc::unbounded();
     let reader = thread::Builder::new().name("feed".to_string());
     if let Err(error) = reader.spawn(move || read(Teller(send))) {
@@ -40,7 +64,7 @@ pub fn feed<T: Send + 'static>(
         while let Some(news) = given.next().await {
             show(news);
         }
-    });
+    })
 }
 
 fn stay() -> impl FnOnce() {
@@ -98,7 +122,10 @@ pub fn follow<T>(
 ) {
     let mut watch = open().ok();
     while teller.tell(read()) {
-        match watch.as_mut().map(|watch| watch.wait(every)) {
+        let news = watch
+            .as_mut()
+            .map(|watch| teller.wait(every, |slice| watch.wait(slice)));
+        match news {
             Some(Ok(Some(_))) => {
                 if let Some(watch) = watch.as_mut() {
                     settle(watch);
@@ -106,7 +133,7 @@ pub fn follow<T>(
             }
             Some(Ok(None)) => {}
             Some(Err(_)) | None => {
-                thread::sleep(every);
+                teller.rest(every);
                 watch = open().ok();
             }
         }

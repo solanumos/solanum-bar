@@ -4,7 +4,7 @@ use solanum_common::log;
 use solanum_common::sway::ipc::WindowChange;
 use solanum_common::sway::{Event, EventType, Fallible, Sway};
 
-use crate::feed::{Teller, feed};
+use crate::feed::{Teller, stream};
 use crate::shell::Shell;
 
 enum Other {
@@ -29,16 +29,15 @@ fn listen(teller: &Teller<Other>) -> Fallible<()> {
     Ok(())
 }
 
-pub fn watch(shell: &Rc<Shell>) {
-    let weak = shell.weak();
-    feed(
+pub fn watch(front: impl Fn() -> Option<Rc<Shell>> + 'static) {
+    stream(
         |teller| {
             if let Err(error) = listen(&teller) {
                 log::warn(format_args!("other windows can't be seen: {error}"));
             }
         },
         move |news| {
-            if let Some(shell) = weak.upgrade() {
+            if let Some(shell) = front() {
                 match news {
                     Other::Came(id) => shell.make_way(id),
                     Other::Went(id) => shell.come_back(id),
