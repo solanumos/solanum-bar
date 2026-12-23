@@ -4,7 +4,7 @@ use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, pango};
 use solanum_common::look::{Frame, Row};
 
-use crate::find::{classed, labels, typed};
+use crate::find::{classed, labels, typed, usual};
 
 const LINES: i32 = 2;
 
@@ -72,10 +72,8 @@ pub fn switch(frame: &Frame, words: &str, what: &str) -> Row {
 }
 
 pub fn tell(row: &Row, words: &str) {
-    if !row.has_css_class("critical") {
-        row.clone().help(words);
-        name(row);
-    }
+    usual(row, words);
+    name(row);
 }
 
 pub fn works(row: &Row, works: bool) {

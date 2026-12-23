@@ -10,7 +10,7 @@ use crate::find::say;
 const ASKING: u64 = 10;
 const JOINING: u64 = 120;
 
-fn said(output: &solanum_common::run::Output, program: &str) -> String {
+pub fn said(output: &solanum_common::run::Output, program: &str) -> String {
     let errors = output.errors();
     let last = errors.lines().rev().find(|line| !line.trim().is_empty());
     let last = last.map(|line| {

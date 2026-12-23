@@ -13,10 +13,10 @@ use solanum_common::status::Status;
 use solanum_common::words::t;
 
 use crate::feed::{follow, later};
-use crate::find::{say, typed};
+use crate::find::{say, typed, usual};
 use crate::graph::{DAY, Graph, WEEK};
 use crate::shell::{SETTINGS, Shell, there};
-use crate::tool::words;
+use crate::tool::said;
 use crate::top;
 
 const UPOWER: &str = "org.freedesktop.UPower";
@@ -70,7 +70,9 @@ struct Panel {
     shown: RefCell<Vec<Shown>>,
     mode: Row,
     modes: RefCell<Vec<String>>,
+    active: RefCell<String>,
     limit: Row,
+    limited: RefCell<String>,
 }
 
 fn past(upower: &Upower, batteries: &[Battery]) -> (Duration, Vec<Vec<Sample>>) {
@@ -151,12 +153,35 @@ fn health(battery: &Battery) -> Option<String> {
     })
 }
 
-fn set(row: &Row, work: impl FnOnce() -> Result<(), String> + Send + 'static) {
+fn set(
+    row: &Row,
+    work: impl FnOnce() -> Result<(), String> + Send + 'static,
+    told: impl FnOnce(bool) + 'static,
+) {
     let row = row.clone();
-    later(work, move |done| match done {
-        Ok(()) => say(&row, None, ""),
-        Err(why) => say(&row, Some(Status::Fail), &why),
+    later(work, move |done| {
+        told(done.is_ok());
+        match done {
+            Ok(()) => say(&row, None, ""),
+            Err(why) => say(&row, Some(Status::Fail), &why),
+        }
     });
+}
+
+fn mode(value: &str) -> Result<(), String> {
+    let bus = Bus::system().map_err(|error| error.to_string())?;
+    let done = Profiles::new(&bus).set(value);
+    done.map_err(|error| error.to_string())
+}
+
+fn limit(value: &str) -> Result<(), String> {
+    let output = Limit::secs(PASSWORD)
+        .capture(SETTINGS, &["set", LIMIT, value])
+        .map_err(|error| error.to_string())?;
+    match output.ok() {
+        true => Ok(()),
+        false => Err(said(&output, SETTINGS)),
+    }
 }
 
 impl Panel {
@@ -245,6 +270,10 @@ impl Panel {
             self.mode.choices(&there);
             self.modes.replace(news.modes.clone());
         }
+        let before = self.active.replace(news.mode.clone());
+        if before != news.mode && self.mode.has_css_class("critical") {
+            say(&self.mode, None, "");
+        }
         if !news.mode.is_empty() && self.mode.value() != news.mode {
             self.mode.set(&news.mode);
         }
@@ -258,7 +287,7 @@ impl Panel {
             "lap-detected" => t("Held back while it's on your lap", &[]),
             _ => t("Held back while it's hot", &[]),
         });
-        self.mode.clone().help(&slowed.unwrap_or_default());
+        usual(&self.mode, &slowed.unwrap_or_default());
     }
 
     fn limits(self: &Rc<Self>) {
@@ -278,6 +307,7 @@ impl Panel {
             move |now| {
                 if let Some(now) = now {
                     panel.limit.set(&now);
+                    panel.limited.replace(now);
                     panel.limit.set_visible(true);
                     panel.mark();
                 }
@@ -317,28 +347,17 @@ pub fn build(shell: &Rc<Shell>) {
     let title = top::title(&frame, &t("Power", &[]));
     let page = frame.page("power", &t("Power", &[]), "");
     let above = Shell::section(&page, "");
-    let mode = Row::choice(&t("Power mode", &[]), &[], "");
-    mode.set_visible(false);
-    let own = mode.downgrade();
-    let mode = mode.on_change(move |value| {
-        if let Some(row) = own.upgrade() {
-            let value = value.to_string();
-            set(&row, move || {
-                let bus = Bus::system().map_err(|error| error.to_string())?;
-                let done = Profiles::new(&bus).set(&value);
-                done.map_err(|error| error.to_string())
-            });
-        }
-    });
-    page.add(&mode);
+    let choice = Row::choice(&t("Power mode", &[]), &[], "");
+    choice.set_visible(false);
+    page.add(&choice);
     let words_of = LIMITS.map(|limit| format!("{limit}%"));
     let limits: Vec<(&str, &str)> = LIMITS
         .iter()
         .zip(&words_of)
         .map(|(limit, word)| (*limit, word.as_str()))
         .collect();
-    let limit = Row::choice(&t("Stop charging at", &[]), &limits, "100");
-    page.add(&limit);
+    let most = Row::choice(&t("Stop charging at", &[]), &limits, "100");
+    page.add(&most);
     page.heading(&t("This computer", &[]));
     acts(shell, &page);
     shell.more(&page, "power", "solanum-launcher");
@@ -349,24 +368,50 @@ pub fn build(shell: &Rc<Shell>) {
         page,
         above,
         shown: RefCell::default(),
-        mode,
+        mode: choice.clone(),
         modes: RefCell::default(),
-        limit: limit.clone(),
+        active: RefCell::default(),
+        limit: most.clone(),
+        limited: RefCell::default(),
     });
     let own = Rc::downgrade(&panel);
-    limit.on_change(move |value| {
-        if let Some(panel) = own.upgrade() {
-            panel.mark();
-            let args = words(&["set", LIMIT, value]);
-            set(&panel.limit, move || {
-                let output = Limit::secs(PASSWORD)
-                    .capture(SETTINGS, &args)
-                    .map_err(|error| error.to_string())?;
-                let errors = output.errors();
-                let why = errors.lines().last().unwrap_or_default().to_string();
-                output.ok().then_some(()).ok_or(why)
-            });
-        }
+    choice.on_change(move |value| {
+        let Some(panel) = own.upgrade() else {
+            return;
+        };
+        let (row, asked) = (panel.mode.clone(), value.to_string());
+        let value = asked.clone();
+        set(
+            &row,
+            move || mode(&value),
+            move |done| {
+                let active = panel.active.borrow();
+                if !done && panel.mode.value() == asked && !active.is_empty() {
+                    panel.mode.set(&active);
+                }
+            },
+        );
+    });
+    let own = Rc::downgrade(&panel);
+    most.on_change(move |value| {
+        let Some(panel) = own.upgrade() else {
+            return;
+        };
+        panel.mark();
+        let (row, asked) = (panel.limit.clone(), value.to_string());
+        let value = asked.clone();
+        set(
+            &row,
+            move || limit(&value),
+            move |done| {
+                if done {
+                    panel.limited.replace(asked);
+                } else if panel.limit.value() == asked {
+                    panel.limit.set(&panel.limited.borrow());
+                    panel.mark();
+                }
+            },
+        );
     });
     panel.limits();
     shell.feed(

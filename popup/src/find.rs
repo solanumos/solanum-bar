@@ -50,6 +50,12 @@ pub fn say(row: &Row, status: Option<Status>, words: &str) {
     row.clone().help(words).status(status);
 }
 
+pub fn usual(row: &Row, words: &str) {
+    if !row.has_css_class("critical") {
+        row.clone().help(words);
+    }
+}
+
 pub fn type_at_once(search: &gtk::SearchEntry) {
     search.connect_changed(|search| {
         let focus = search.root().and_then(|root| root.focus());
