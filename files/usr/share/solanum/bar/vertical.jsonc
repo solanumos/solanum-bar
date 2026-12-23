@@ -47,8 +47,10 @@
     "justify": "center"
   },
   "network": {
+    "format-wifi": "WI-FI",
     "format-disconnected": "NO\nNET",
     "format-disabled": "NET\nOFF",
+    "max-length": false,
     "justify": "center"
   },
   "custom/vpn": {
