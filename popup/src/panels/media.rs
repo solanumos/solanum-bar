@@ -205,7 +205,8 @@ impl Media {
             return;
         }
         let old = self.cards.take();
-        let focused = old.iter().position(|card| card.control.has_focus());
+        let focused = old.iter().find(|card| card.control.has_focus());
+        let focused = focused.map(|card| card.shown.service.clone());
         let mut cards = Vec::new();
         for (at, player) in players.iter().enumerate() {
             let card = Card {
@@ -221,8 +222,10 @@ impl Media {
             cards.push(card);
         }
         top::name(cards.first().map_or(&self.title, |card| &card.about));
-        let at = focused.or_else(|| (!self.asked.replace(true)).then_some(0));
-        if let Some(card) = at.and_then(|at| cards.get(at).or(cards.first())) {
+        let new = !cards.is_empty() && !self.asked.replace(true);
+        let same = |card: &&Card| Some(&card.shown.service) == focused.as_ref();
+        let card = cards.iter().find(same).or(cards.first());
+        if let Some(card) = card.filter(|_| new || focused.is_some()) {
             card.control.grab_focus();
         }
         for card in old {
