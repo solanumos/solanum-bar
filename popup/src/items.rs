@@ -46,23 +46,33 @@ pub struct Items {
     press: Press,
 }
 
+fn just_marked(row: &Row) -> Rc<Cell<bool>> {
+    let near = gtk::StateFlags::PRELIGHT | gtk::StateFlags::FOCUS_WITHIN;
+    let fresh = Rc::new(Cell::new(false));
+    let marked = fresh.clone();
+    row.connect_state_flags_changed(move |row, before| {
+        if !before.intersects(near) && row.state_flags().intersects(near) {
+            marked.set(true);
+            let marked = marked.clone();
+            glib::idle_add_local_once(move || marked.set(false));
+        }
+    });
+    fresh
+}
+
 pub fn press(row: &Row, button: &gtk::Button, act: impl Fn() + 'static) {
-    let hidden = Rc::new(Cell::new(false));
+    let (fresh, unseen) = (just_marked(row), Rc::new(Cell::new(false)));
     let tap = gtk::GestureClick::builder()
         .touch_only(true)
         .propagation_phase(gtk::PropagationPhase::Capture)
         .build();
-    let (on, seen) = (row.downgrade(), hidden.clone());
-    tap.connect_pressed(move |_, _, _, _| {
-        let near = gtk::StateFlags::PRELIGHT | gtk::StateFlags::FOCUS_WITHIN;
-        let row = on.upgrade();
-        seen.set(row.is_some_and(|row| !row.state_flags().intersects(near)));
-    });
-    let forget = hidden.clone();
+    let landed = unseen.clone();
+    tap.connect_pressed(move |_, _, _, _| landed.set(fresh.get()));
+    let forget = unseen.clone();
     tap.connect_cancel(move |_, _| forget.set(false));
     button.add_controller(tap);
     let on = row.downgrade();
-    button.connect_clicked(move |_| match on.upgrade().filter(|_| hidden.take()) {
+    button.connect_clicked(move |_| match on.upgrade().filter(|_| unseen.take()) {
         Some(row) => {
             row.activate();
         }
