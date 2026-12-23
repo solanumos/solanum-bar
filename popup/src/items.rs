@@ -10,6 +10,8 @@ use solanum_common::words::t;
 
 use crate::find::{classed, say, typed};
 
+const SOONER: f64 = 0.75;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
     First,
@@ -82,7 +84,10 @@ pub fn more(frame: &Frame, row: &Row, own: &[(&str, &str)], asked: impl Fn() + '
             None => control.append(&button),
         }
     }
-    let touch = gtk::GestureLongPress::builder().touch_only(true).build();
+    let touch = gtk::GestureLongPress::builder()
+        .touch_only(true)
+        .delay_factor(SOONER)
+        .build();
     let held = asked.clone();
     touch.connect_pressed(move |touch, _, _| {
         touch.set_state(gtk::EventSequenceState::Claimed);
