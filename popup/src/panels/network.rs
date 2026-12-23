@@ -338,12 +338,14 @@ pub fn build(shell: &Rc<Shell>) {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(id, act);
                 }
-            }),
+            })
+            .steady(),
             cables: Items::new(&frame, &page, &wired, move |id, act| {
                 if let Some(panel) = wire.upgrade() {
                     panel.wire(id, act);
                 }
-            }),
+            })
+            .steady(),
             toggle,
             hidden: hidden.clone(),
             news: RefCell::default(),

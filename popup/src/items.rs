@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, gdk, glib};
@@ -11,6 +12,7 @@ use solanum_common::words::t;
 use crate::find::{classed, say, typed};
 
 const SOONER: f64 = 0.75;
+const AIMING: Duration = Duration::from_millis(600);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -31,6 +33,7 @@ pub struct Item {
 }
 
 type Press = Rc<dyn Fn(&str, Act)>;
+type Moved = Rc<Cell<Option<(Instant, i32)>>>;
 
 struct Entry {
     item: Item,
@@ -44,6 +47,8 @@ pub struct Items {
     entries: RefCell<Vec<Entry>>,
     notes: RefCell<HashMap<String, (Status, String)>>,
     press: Press,
+    moved: Moved,
+    shown: Cell<bool>,
 }
 
 fn just_marked(row: &Row) -> Rc<Cell<bool>> {
@@ -137,6 +142,25 @@ fn over(row: &Row) {
     line.append(&layers);
 }
 
+fn hold(above: &Row, moved: &Moved) {
+    let Some(list) = above.parent().and_downcast::<gtk::ListBox>() else {
+        return;
+    };
+    let press = gtk::GestureClick::builder()
+        .propagation_phase(gtk::PropagationPhase::Capture)
+        .build();
+    let (rows, moved) = (list.downgrade(), moved.clone());
+    press.connect_pressed(move |press, _, _, y| {
+        let row = rows.upgrade().and_then(|rows| rows.row_at_y(y as i32));
+        let at = row.map_or(-1, |row| row.index());
+        let late = |(when, from): (Instant, i32)| at >= from && when.elapsed() < AIMING;
+        if moved.get().is_some_and(late) {
+            press.set_state(gtk::EventSequenceState::Claimed);
+        }
+    });
+    list.add_controller(press);
+}
+
 impl Items {
     pub fn new(
         frame: &Frame,
@@ -151,7 +175,14 @@ impl Items {
             entries: RefCell::default(),
             notes: RefCell::default(),
             press: Rc::new(press),
+            moved: Moved::default(),
+            shown: Cell::new(false),
         })
+    }
+
+    pub fn steady(self: Rc<Self>) -> Rc<Items> {
+        hold(&self.above, &self.moved);
+        self
     }
 
     fn build(&self, item: &Item) -> Entry {
@@ -230,6 +261,14 @@ impl Items {
     pub fn show(&self, items: &[Item]) {
         let stays = |entry: &Entry| items.iter().any(|item| item.id == entry.item.id);
         let all = self.entries.take();
+        let there = |(entry, item): &(&Entry, &Item)| {
+            entry.item.id == item.id && entry.item.press == item.press
+        };
+        let still = all.iter().zip(items).take_while(there).count();
+        if self.shown.replace(true) && still < all.len().max(items.len()) {
+            let from = self.above.index() + 1 + i32::try_from(still).unwrap_or(0);
+            self.moved.set(Some((Instant::now(), from)));
+        }
         self.forgive(&all, items);
         if let Some(at) = all.iter().position(|entry| entry.row.has_focus()) {
             let (before, after) = (&all[..at], &all[at..]);

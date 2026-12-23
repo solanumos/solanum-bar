@@ -356,7 +356,8 @@ pub fn build(shell: &Rc<Shell>) {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(path, act);
                 }
-            }),
+            })
+            .steady(),
             toggle: toggle.clone(),
             own: vec![look.clone(), visible.clone(), name.clone()],
             look: look.clone(),

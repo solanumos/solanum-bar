@@ -310,7 +310,8 @@ pub fn build(shell: &Rc<Shell>) {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(id, act);
                 }
-            }),
+            })
+            .steady(),
             title,
             get,
             trust,
