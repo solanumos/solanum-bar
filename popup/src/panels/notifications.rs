@@ -23,6 +23,11 @@ const EVERY: Duration = Duration::from_secs(5);
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const COMMANDS: &str = "org.dunstproject.cmd0";
+const APART: [&str; 4] = ["br", "p", "div", "li"];
+const TAGS: [&str; 29] = [
+    "a", "b", "i", "u", "s", "ul", "ol", "span", "img", "strong", "em", "tt", "code", "pre", "big",
+    "small", "sub", "sup", "font", "h1", "h2", "h3", "h4", "h5", "h6", "br", "p", "div", "li",
+];
 const LONGEST: usize = 240;
 const MOST: usize = 50;
 
@@ -61,9 +66,52 @@ fn read(bus: Option<&Bus>) -> News {
     }
 }
 
+fn tag(text: &str) -> Option<(String, &str)> {
+    let (tag, left) = text.split_once('>')?;
+    let name = tag.trim_start_matches('/').split([' ', '/']).next()?;
+    let name = name.to_ascii_lowercase();
+    TAGS.contains(&name.as_str()).then_some((name, left))
+}
+
+fn known(text: &str) -> bool {
+    let word = text.split_once(';').map_or("", |(word, _)| word);
+    let number = word.strip_prefix('#').unwrap_or_default();
+    let number = number.strip_prefix('x').unwrap_or(number);
+    let digits = number.chars().all(|digit| digit.is_ascii_hexdigit());
+    ["amp", "lt", "gt", "quot", "apos"].contains(&word) || (digits && !number.is_empty())
+}
+
+fn bare(text: &str) -> String {
+    let (mut bare, mut rest) = (String::new(), text);
+    while let Some(at) = rest.find(['<', '&']) {
+        let (before, sign) = rest.split_at(at);
+        bare.push_str(before);
+        let after = &sign[1..];
+        rest = match (sign.starts_with('<'), tag(after)) {
+            (true, Some((name, left))) => {
+                let parts = APART.contains(&name.as_str());
+                if parts && !bare.is_empty() && !bare.ends_with('\n') {
+                    bare.push('\n');
+                }
+                left
+            }
+            (true, None) => {
+                bare.push_str("&lt;");
+                after
+            }
+            (false, _) => {
+                bare.push_str(if known(after) { "&" } else { "&amp;" });
+                after
+            }
+        };
+    }
+    bare + rest
+}
+
 fn plain(text: &str) -> String {
-    let parsed = pango::parse_markup(text, '\0');
-    let text = parsed.map_or(text.to_string(), |(_, text, _)| text.to_string());
+    let bare = bare(text);
+    let parsed = pango::parse_markup(&bare, '\0');
+    let text = parsed.map_or(bare, |(_, text, _)| text.to_string());
     let text = text.trim();
     match text.char_indices().nth(LONGEST) {
         Some((at, _)) => format!("{}…", &text[..at]),
