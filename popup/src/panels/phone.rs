@@ -139,6 +139,7 @@ impl One {
                 press => t(press, &[]),
             },
             more: self.paired || self.asking,
+            on: self.reachable,
         }
     }
 }

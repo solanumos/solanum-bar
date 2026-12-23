@@ -80,6 +80,7 @@ fn item(one: &One) -> Item {
             _ => t("Connect", &[]),
         },
         more: true,
+        on: one.state == "on",
     }
 }
 

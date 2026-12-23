@@ -25,6 +25,7 @@ pub struct Item {
     pub figure: String,
     pub press: String,
     pub more: bool,
+    pub on: bool,
 }
 
 type Press = Rc<dyn Fn(&str, Act)>;
@@ -164,7 +165,8 @@ impl Items {
         let notes = self.notes.borrow();
         let note = notes.get(&item.id);
         let help = note.map_or(item.help.as_str(), |(_, words)| words.as_str());
-        let row = row.clone().tag(&item.word);
+        let busy = note.is_some_and(|(status, _)| *status == Status::Running);
+        let row = row.clone().tag(if busy { "" } else { &item.word });
         row.beside(&item.figure);
         say(&row, note.map(|(status, _)| *status), help);
     }

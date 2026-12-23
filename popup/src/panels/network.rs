@@ -45,6 +45,7 @@ pub struct Panel {
     order: RefCell<Vec<String>>,
     asked: Cell<bool>,
     waiting: Cell<bool>,
+    stopped: RefCell<Option<String>>,
 }
 
 fn why(error: &io::Error) -> String {
@@ -106,6 +107,7 @@ impl News {
 
     fn item(&self, one: &Network) -> Item {
         let saved = self.saved(&one.ssid).is_some();
+        let on = one.active && self.wifi.as_ref().is_some_and(|wifi| wifi.connected);
         let (press, words) = match (one.active, saved, one.lock) {
             (true, ..) => ("Disconnect", ""),
             (false, true, _) => ("Connect", "Saved"),
@@ -117,9 +119,10 @@ impl News {
         Item {
             id: one.ssid.clone(),
             label: one.ssid.clone(),
-            word: match one.active {
-                true => t("Connected", &[]),
-                false => String::new(),
+            word: match (on, one.active) {
+                (true, _) => t("Connected", &[]),
+                (false, true) => t("Connecting", &[]),
+                (false, false) => String::new(),
             },
             help: match one.active {
                 true => t("Signal %d%%", &[&one.strength]),
@@ -131,6 +134,7 @@ impl News {
             },
             press: t(press, &[]),
             more: true,
+            on,
         }
     }
 
@@ -156,6 +160,7 @@ impl News {
                 false => t("Connect", &[]),
             },
             more: there(WIFI),
+            on: one.connected,
         }
     }
 }
@@ -197,7 +202,7 @@ impl Panel {
             (!one.active, news.saved(&one.ssid).is_none(), at)
         });
         let items: Vec<Item> = shown.into_iter().map(|one| news.item(one)).collect();
-        for item in items.iter().filter(|item| !item.word.is_empty()) {
+        for item in items.iter().filter(|item| item.on) {
             if self.air.busy(&item.id) {
                 self.air.hush(&item.id);
             }
@@ -227,6 +232,7 @@ impl Panel {
             move || manager(work),
             move |done| match done {
                 Ok(()) => panel.air.hush(&id),
+                Err(_) if *panel.stopped.borrow() == Some(id.clone()) => panel.air.hush(&id),
                 Err(why) => panel.air.say(&id, Status::Fail, &why),
             },
         );
@@ -241,9 +247,11 @@ impl Panel {
         let (Some(device), Some(network)) = (news.wifi.clone(), news.network(ssid)) else {
             return;
         };
-        if self.air.busy(ssid) {
+        let trying = network.active && !device.connected;
+        if self.air.busy(ssid) && !trying {
             return;
         }
+        self.stopped.replace(trying.then(|| ssid.to_string()));
         if network.active {
             let words = t("Disconnecting", &[]);
             self.act(ssid, &words, move |nm| nm.disconnect(&device));
@@ -342,6 +350,7 @@ pub fn build(shell: &Rc<Shell>) {
             order: RefCell::default(),
             asked: Cell::new(false),
             waiting: Cell::new(false),
+            stopped: RefCell::default(),
         }
     });
     let weak = Rc::downgrade(&panel);

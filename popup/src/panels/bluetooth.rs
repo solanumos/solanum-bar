@@ -132,6 +132,7 @@ fn item(device: &Device) -> Item {
             (false, false) => t("Pair", &[]),
         },
         more: device.paired,
+        on: device.connected,
     }
 }
 

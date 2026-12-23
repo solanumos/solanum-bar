@@ -107,6 +107,7 @@ fn item(note: &Note) -> Item {
         figure: String::new(),
         press: t("Dismiss", &[]),
         more: false,
+        on: false,
     }
 }
 
