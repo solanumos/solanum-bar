@@ -69,7 +69,7 @@ impl Files {
             inotify: unsafe { File::from_raw_fd(inotify) },
         };
         files.folder(&paths::state())?;
-        files.cache();
+        files.others();
         files.recorder();
         Ok(files)
     }
@@ -79,9 +79,12 @@ impl Files {
         self.watch(folder, PLACED)
     }
 
-    fn cache(&self) {
+    fn others(&self) {
         if let Err(error) = self.folder(&paths::cache()) {
             log::warn(format_args!("the bar isn't told of the weather: {error}"));
+        }
+        if let Err(error) = self.folder(&own()) {
+            log::warn(format_args!("the bar isn't told of staying awake: {error}"));
         }
     }
 
@@ -104,12 +107,13 @@ impl Files {
         match seen.name.as_str() {
             "focus" => Some(News::Changed(Widget::Focus)),
             "weather.json" => Some(News::Changed(Widget::Weather)),
+            "awake" => Some(News::Changed(Widget::Awake)),
             "recording" => {
                 self.recorder();
                 Some(News::Settling(Widget::Recording))
             }
             "" if seen.what & libc::IN_IGNORED != 0 => {
-                self.cache();
+                self.others();
                 None
             }
             "" if seen.what & RUN != 0 => Some(News::Settling(Widget::Recording)),

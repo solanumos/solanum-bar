@@ -1,0 +1,6 @@
+#!/bin/sh
+unit=solanum-awake.service
+if systemctl --user --quiet is-active "$unit"; then
+  exec systemctl --user stop "$unit"
+fi
+exec systemctl --user start "$unit"

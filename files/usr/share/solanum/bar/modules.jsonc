@@ -158,6 +158,14 @@
     "icon-size": 12,
     "icon-spacing": 8
   },
+  "custom/awake": {
+    "format": "■ STAY AWAKE",
+    "exec": "echo on",
+    "exec-if": "test -e $XDG_RUNTIME_DIR/solanum/bar/awake",
+    "signal": 17,
+    "tooltip-format": "The screen stays on until you turn this off",
+    "on-click": "/usr/lib/solanum/bar/awake"
+  },
   "idle_inhibitor": {
     "format": "{icon}",
     "format-icons": {

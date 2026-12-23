@@ -8,6 +8,7 @@ use solanum_common::bus::upower::{Battery, Charge, History, Sample, Upower};
 use solanum_common::config::Conf;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{self, Frame, Page, Row, gtk};
+use solanum_common::paths;
 use solanum_common::run::Limit;
 use solanum_common::status::Status;
 use solanum_common::words::t;
@@ -16,7 +17,7 @@ use crate::feed::{follow, later};
 use crate::find::{say, typed, usual};
 use crate::graph::{DAY, Graph, WEEK};
 use crate::shell::{SETTINGS, Shell, there};
-use crate::tool::said;
+use crate::tool::{run, said, words};
 use crate::top;
 
 const UPOWER: &str = "org.freedesktop.UPower";
@@ -29,6 +30,8 @@ const LIMITS: [&str; 3] = ["80", "90", "100"];
 const ASKING: u64 = 10;
 const PASSWORD: u64 = 300;
 const LOW: f64 = 15.0;
+const AWAKE: &str = "solanum-awake.service";
+const STAYS: &str = "bar/awake";
 const MODES: [(&str, &str); 3] = [
     ("power-saver", "Power saver"),
     ("balanced", "Balanced"),
@@ -73,6 +76,8 @@ struct Panel {
     active: RefCell<String>,
     limit: Row,
     limited: RefCell<String>,
+    awake: Row,
+    asking: Cell<bool>,
 }
 
 fn past(upower: &Upower, batteries: &[Battery]) -> (Duration, Vec<Vec<Sample>>) {
@@ -155,14 +160,15 @@ fn health(battery: &Battery) -> Option<String> {
 
 fn set(
     row: &Row,
+    help: &str,
     work: impl FnOnce() -> Result<(), String> + Send + 'static,
     told: impl FnOnce(bool) + 'static,
 ) {
-    let row = row.clone();
+    let (row, help) = (row.clone(), help.to_string());
     later(work, move |done| {
         told(done.is_ok());
         match done {
-            Ok(()) => say(&row, None, ""),
+            Ok(()) => say(&row, None, &help),
             Err(why) => say(&row, Some(Status::Fail), &why),
         }
     });
@@ -182,6 +188,19 @@ fn limit(value: &str) -> Result<(), String> {
         true => Ok(()),
         false => Err(said(&output, SETTINGS)),
     }
+}
+
+fn stays() -> bool {
+    paths::runtime().join(STAYS).exists()
+}
+
+fn stay(on: bool) -> Result<(), String> {
+    let verb = if on { "start" } else { "stop" };
+    run("systemctl", &words(&["--user", verb, AWAKE]), None)
+}
+
+fn lit() -> String {
+    t("The screen stays on and doesn't lock", &[])
 }
 
 impl Panel {
@@ -288,6 +307,32 @@ impl Panel {
             _ => t("Held back while it's hot", &[]),
         });
         usual(&self.mode, &slowed.unwrap_or_default());
+        self.wakes();
+    }
+
+    fn wakes(&self) {
+        if !self.asking.get() {
+            self.awake.set(if stays() { "yes" } else { "no" });
+        }
+    }
+
+    fn wake(self: &Rc<Self>, on: bool) {
+        if self.asking.replace(true) {
+            return;
+        }
+        let panel = self.clone();
+        set(
+            &self.awake,
+            &lit(),
+            move || stay(on),
+            move |done| {
+                panel.asking.set(false);
+                match done && (panel.awake.value() == "yes") != on {
+                    true => panel.wake(!on),
+                    false => panel.wakes(),
+                }
+            },
+        );
     }
 
     fn limits(self: &Rc<Self>) {
@@ -358,6 +403,8 @@ pub fn build(shell: &Rc<Shell>) {
         .collect();
     let most = Row::choice(&t("Stop charging at", &[]), &limits, "100");
     page.add(&most);
+    let awake = Row::toggle(&t("Stay awake", &[]), stays()).help(&lit());
+    page.add(&awake);
     page.heading(&t("This computer", &[]));
     acts(shell, &page);
     shell.more(&page, "power", "solanum-launcher");
@@ -373,6 +420,8 @@ pub fn build(shell: &Rc<Shell>) {
         active: RefCell::default(),
         limit: most.clone(),
         limited: RefCell::default(),
+        awake: awake.clone(),
+        asking: Cell::new(false),
     });
     let own = Rc::downgrade(&panel);
     choice.on_change(move |value| {
@@ -383,6 +432,7 @@ pub fn build(shell: &Rc<Shell>) {
         let value = asked.clone();
         set(
             &row,
+            "",
             move || mode(&value),
             move |done| {
                 let active = panel.active.borrow();
@@ -402,6 +452,7 @@ pub fn build(shell: &Rc<Shell>) {
         let value = asked.clone();
         set(
             &row,
+            "",
             move || limit(&value),
             move |done| {
                 if done {
@@ -412,6 +463,12 @@ pub fn build(shell: &Rc<Shell>) {
                 }
             },
         );
+    });
+    let own = Rc::downgrade(&panel);
+    awake.on_change(move |value| {
+        if let Some(panel) = own.upgrade() {
+            panel.wake(value == "yes");
+        }
     });
     panel.limits();
     shell.feed(
