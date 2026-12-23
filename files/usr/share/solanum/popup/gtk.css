@@ -132,7 +132,7 @@ window.popup box.month {
 }
 
 window.popup grid.days {
-  margin: 0 8px 16px;
+  margin: 8px 8px -8px;
 }
 
 window.popup grid.days:focus-visible {

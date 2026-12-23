@@ -33,6 +33,7 @@ struct Calendar {
     today: RefCell<glib::DateTime>,
     chosen: RefCell<glib::DateTime>,
     moved: Cell<bool>,
+    week: Cell<(i32, i32)>,
 }
 
 fn locale_first() -> i32 {
@@ -113,7 +114,38 @@ fn city(zone: &str) -> String {
     name.replace('_', " ")
 }
 
+fn see(grid: &gtk::Grid, (row, last): (i32, i32)) -> Option<()> {
+    let view = grid.ancestor(gtk::ScrolledWindow::static_type())?;
+    let view = view.downcast::<gtk::ScrolledWindow>().ok()?;
+    let whole = view.child().and_downcast::<gtk::Viewport>()?.child()?;
+    let week = grid.child_at(0, row + 1)?.compute_bounds(&whole)?;
+    let along = view.vadjustment();
+    let top = f64::from(week.y());
+    let from = if row == 0 { 0.0 } else { top };
+    let to = match row == last {
+        true => along.upper(),
+        false => top + f64::from(week.height()),
+    };
+    if from < along.value() {
+        along.set_value(from);
+    } else if to > along.value() + along.page_size() {
+        along.set_value(from.min(to - along.page_size()));
+    }
+    Some(())
+}
+
 impl Calendar {
+    fn see(&self) {
+        let (week, drawn) = (self.week.get(), Cell::new(false));
+        self.grid.add_tick_callback(move |grid, _| {
+            if !drawn.replace(true) {
+                return glib::ControlFlow::Continue;
+            }
+            see(grid, week);
+            glib::ControlFlow::Break
+        });
+    }
+
     fn heads(&self) {
         let lead = i32::from(self.look.weeks);
         let chosen = self.chosen.borrow();
@@ -162,10 +194,10 @@ impl Calendar {
         self.second.set_visible(second.is_some());
         self.second.set_text(&second.unwrap_or_default());
         let lead = i32::from(self.look.weeks);
-        let start = days(
-            &first,
-            -(first.day_of_week() - self.look.first).rem_euclid(WEEK),
-        );
+        let before = (first.day_of_week() - self.look.first).rem_euclid(WEEK);
+        let start = days(&first, -before);
+        let week = |date: &glib::DateTime| (date.day_of_month() - 1 + before) / WEEK;
+        self.week.set((week(&chosen), week(&last)));
         for row in 0..ROWS {
             let begin = days(&start, row * WEEK);
             if self.look.weeks {
@@ -188,6 +220,7 @@ impl Calendar {
         self.moved.set(!same(&date, &self.today.borrow()));
         self.chosen.replace(date);
         self.draw();
+        self.see();
     }
 
     fn shift(&self, months: i32) {
@@ -321,10 +354,10 @@ pub fn build(shell: &Rc<Shell>) {
         today: RefCell::new(now()),
         chosen: RefCell::new(now()),
         moved: Cell::new(false),
+        week: Cell::default(),
     });
-    let top = frame.top();
-    top.append(&head(&calendar));
-    top.append(&calendar.grid);
+    frame.top().append(&head(&calendar));
+    frame.page("month", "", "").append(&calendar.grid);
     let words = t("Elsewhere", &[]);
     let elsewhere = frame.page("elsewhere", &words, "");
     elsewhere.heading(&words);
@@ -334,6 +367,15 @@ pub fn build(shell: &Rc<Shell>) {
     keys(&frame, &calendar);
     calendar.draw();
     calendar.tick();
+    let view = calendar.grid.ancestor(gtk::ScrolledWindow::static_type());
+    if let Some(view) = view.and_downcast::<gtk::ScrolledWindow>() {
+        let weak = Rc::downgrade(&calendar);
+        view.vadjustment().connect_page_size_notify(move |_| {
+            if let Some(calendar) = weak.upgrade() {
+                calendar.see();
+            }
+        });
+    }
     let grid = calendar.grid.clone();
     shell.window.connect_map(move |_| {
         let grid = grid.clone();
