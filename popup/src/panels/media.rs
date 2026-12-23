@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -6,7 +7,7 @@ use solanum_common::bus::Bus;
 use solanum_common::bus::mpris::{Control, Mpris, Playback, Player};
 use solanum_common::log;
 use solanum_common::look::gtk::prelude::*;
-use solanum_common::look::gtk::{self, gdk, gio, glib};
+use solanum_common::look::gtk::{self, gdk, gdk_pixbuf, gio, glib};
 use solanum_common::look::{Frame, Page, Row};
 use solanum_common::words::t;
 
@@ -18,6 +19,7 @@ use crate::top;
 
 const TICK: Duration = Duration::from_secs(1);
 const COVER: i32 = 64;
+const SHARP: i32 = 4;
 const MOST: usize = 3;
 
 struct Card {
@@ -93,6 +95,16 @@ fn same(one: &Player, other: &Player) -> bool {
         && one.can_previous == other.can_previous
 }
 
+fn small(path: &Path) -> Result<gdk::Texture, glib::Error> {
+    let side = COVER * SHARP;
+    let size = gdk_pixbuf::Pixbuf::file_info(path);
+    if size.is_none_or(|(_, wide, high)| wide.max(high) <= side) {
+        return gdk::Texture::from_filename(path);
+    }
+    let picture = gdk_pixbuf::Pixbuf::from_file_at_scale(path, side, side, true)?;
+    Ok(gdk::Texture::for_pixbuf(&picture))
+}
+
 fn cover(player: &Player) -> Option<gtk::Overlay> {
     let file = gio::File::for_uri(&player.art);
     let path = file.path().filter(|_| file.is_native())?;
@@ -108,7 +120,7 @@ fn cover(player: &Player) -> Option<gtk::Overlay> {
     room.add_overlay(&picture);
     let shown = picture.clone();
     later(
-        move || gdk::Texture::from_filename(path),
+        move || small(&path),
         move |texture| match texture {
             Ok(texture) => shown.set_paintable(Some(&texture)),
             Err(error) => log::warn(format_args!("the cover can't be shown: {error}")),
