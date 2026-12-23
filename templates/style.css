@@ -141,7 +141,6 @@ menuitem:disabled {
 #bluetooth.disabled,
 #pulseaudio.muted,
 #idle_inhibitor.deactivated,
-#custom-vpn.off,
 #custom-accessibility.off {
   color: {{ fg-2 }};
 }

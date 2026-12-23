@@ -102,11 +102,8 @@
     "on-click-right": "nm-connection-editor"
   },
   "bluetooth": {
-    "format": "BT",
-    "format-off": "BT OFF",
-    "format-disabled": "BT OFF",
+    "format": "",
     "format-connected": "BT {num_connections}",
-    "format-no-controller": "",
     "tooltip-format": "{controller_alias}",
     "tooltip-format-connected": "{device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}",
