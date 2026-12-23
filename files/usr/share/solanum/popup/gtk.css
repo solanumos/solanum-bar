@@ -102,6 +102,10 @@ window.popup list.rows > row.ahead box.text {
   padding-right: 8px;
 }
 
+window.popup list.rows > row.ahead box.text:dir(rtl) {
+  padding: 0 0 0 8px;
+}
+
 window.popup list.rows > row.ahead label.detail {
   min-width: 40px;
 }
@@ -112,6 +116,10 @@ window.popup list.rows > row.ahead label.high {
 
 window.popup scrollbar.vertical {
   margin-left: -8px;
+}
+
+window.popup scrollbar.vertical:dir(rtl) {
+  margin: 0 -8px 0 0;
 }
 
 window.popup box.hints {

@@ -231,9 +231,13 @@ impl Calendar {
     }
 
     fn key(&self, key: gdk::Key) -> bool {
+        let next = match self.grid.direction() {
+            gtk::TextDirection::Rtl => -1,
+            _ => 1,
+        };
         let by = match key {
-            gdk::Key::Left | gdk::Key::KP_Left => -1,
-            gdk::Key::Right | gdk::Key::KP_Right => 1,
+            gdk::Key::Left | gdk::Key::KP_Left => -next,
+            gdk::Key::Right | gdk::Key::KP_Right => next,
             gdk::Key::Up | gdk::Key::KP_Up => -WEEK,
             gdk::Key::Down | gdk::Key::KP_Down => WEEK,
             gdk::Key::Page_Up | gdk::Key::KP_Page_Up => {

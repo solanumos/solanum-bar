@@ -22,6 +22,14 @@ fn label(text: &str, class: &str) -> gtk::Label {
     label
 }
 
+fn degrees(warmth: f64) -> String {
+    let mark = match gtk::Widget::default_direction() {
+        gtk::TextDirection::Rtl => "\u{200e}",
+        _ => "",
+    };
+    format!("{mark}{}°", round(warmth))
+}
+
 fn now(shell: &Shell, weather: &Weather) -> gtk::Box {
     let units = weather.units;
     let parts = [
@@ -31,7 +39,7 @@ fn now(shell: &Shell, weather: &Weather) -> gtk::Box {
     ];
     let parts = parts.join(", ");
     let sky = word(weather.code);
-    let warmth = format!("{}°", round(weather.temperature));
+    let warmth = degrees(weather.temperature);
     let said = [warmth.as_str(), &sky, &parts].join(". ");
     shell.window.set_title(Some(&said));
     let warmth = label(&warmth, "title");
@@ -63,7 +71,7 @@ impl Columns {
     }
 
     fn row(&self, each: &Day) -> Row {
-        let [high, low] = [each.high, each.low].map(|warmth| format!("{}°", round(warmth)));
+        let [high, low] = [each.high, each.low].map(degrees);
         let row = Row::note(&day(&each.date), &low).help(&sky(each));
         row.beside(&high);
         row.add_css_class("ahead");
