@@ -28,8 +28,13 @@ window#waybar.left {
 
 .modules-left > widget > *,
 .modules-center > widget > *,
-.modules-right > widget > * {
+.modules-right > widget > *,
+#load > widget > * {
   padding: 0 8px;
+}
+
+#load {
+  padding: 0;
 }
 
 tooltip {
@@ -74,6 +79,8 @@ tooltip label {
 #mpris:hover,
 #cpu:hover,
 #memory:hover,
+#custom-processor:hover,
+#custom-memory:hover,
 #network:hover,
 #bluetooth:hover,
 #pulseaudio:hover,
@@ -161,8 +168,13 @@ menuitem:disabled {
 
 window#waybar.left .modules-left > widget > *,
 window#waybar.left .modules-center > widget > *,
-window#waybar.left .modules-right > widget > * {
+window#waybar.left .modules-right > widget > *,
+window#waybar.left #load > widget > * {
   padding: 4px;
+}
+
+window#waybar.left #load {
+  padding: 0;
 }
 
 window#waybar.left #workspaces button {

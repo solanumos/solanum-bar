@@ -65,6 +65,30 @@
     "critical-threshold": 90,
     "tooltip-format": "{temperatureC} °C"
   },
+  "group/load": {
+    "orientation": "inherit",
+    "modules": ["custom/processor", "custom/memory", "custom/heat"]
+  },
+  "custom/processor": {
+    "format": "CPU {text}%",
+    "exec": "cat $XDG_RUNTIME_DIR/solanum/bar/processor 2>/dev/null",
+    "signal": 14,
+    "tooltip-format": "In use over the last half minute",
+    "on-click": "x-terminal-emulator -e top"
+  },
+  "custom/memory": {
+    "format": "MEM {text}%",
+    "exec": "cat $XDG_RUNTIME_DIR/solanum/bar/memory 2>/dev/null",
+    "signal": 15,
+    "tooltip-format": "In use over the last half minute",
+    "on-click": "x-terminal-emulator -e top"
+  },
+  "custom/heat": {
+    "format": "TEMP {text}°",
+    "exec": "cat $XDG_RUNTIME_DIR/solanum/bar/heat 2>/dev/null",
+    "signal": 16,
+    "tooltip-format": "Over the last half minute"
+  },
   "network": {
     "format-wifi": "WI-FI",
     "format-ethernet": "WIRED",

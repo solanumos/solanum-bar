@@ -7,8 +7,7 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Duration;
 
-use solanum_common::paths;
-
+use crate::files;
 use crate::widget::{News, Widget};
 
 const RELOADING: u64 = 200;
@@ -32,7 +31,7 @@ fn hundredths(text: &str) -> Option<u64> {
 }
 
 fn reloaded() -> PathBuf {
-    paths::runtime().join("bar/reloaded")
+    files::own().join("reloaded")
 }
 
 fn reloading() -> bool {

@@ -31,6 +31,10 @@ pub fn focus() -> PathBuf {
     paths::state().join("focus")
 }
 
+pub fn own() -> PathBuf {
+    paths::runtime().join("bar")
+}
+
 fn program(name: &str) -> Option<PathBuf> {
     let folders = env::var_os("PATH")?;
     env::split_paths(&folders)

@@ -1,6 +1,7 @@
 mod bar;
 mod buses;
 mod files;
+mod load;
 mod turns;
 mod widget;
 
@@ -17,6 +18,7 @@ fn follow(bar: Bar) -> io::Result<bool> {
     let (sender, news) = mpsc::channel();
     bar.follow(sender.clone())?;
     buses::follow(&sender)?;
+    load::follow(sender.clone())?;
     if let Err(error) = files::follow(sender) {
         log::warn(format_args!(
             "the bar isn't told of recordings, the focus timer or the weather: {error}"

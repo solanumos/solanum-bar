@@ -80,7 +80,8 @@ clicked() {
     plain "$file"
   done | jq -rs --arg radio "$radio" '
     reduce (.[] | if type == "array" then .[] else . end) as $file ({}; . * $file)
-    | [.["modules-left", "modules-center", "modules-right"] // [] | .[]] as $shown
+    | . as $all
+    | [.["modules-left", "modules-center", "modules-right"] // [] | .[] | ., ($all[.].modules? // [] | .[])] as $shown
     | to_entries[] | select((.key | IN($shown[])) and (.key != "bluetooth" or $radio != "")) | .value
     | objects | select(has("exec-if") | not)
     | to_entries[] | select(.key | startswith("on-")) | .value | strings
