@@ -1,0 +1,1 @@
+SOLANUM_BAR=yes
