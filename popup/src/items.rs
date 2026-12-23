@@ -102,6 +102,7 @@ pub fn more(frame: &Frame, row: &Row, own: &[(&str, &str)], asked: impl Fn() + '
     let touch = gtk::GestureLongPress::builder()
         .touch_only(true)
         .delay_factor(SOONER)
+        .propagation_phase(gtk::PropagationPhase::Capture)
         .build();
     let held = asked.clone();
     touch.connect_pressed(move |touch, _, _| {
