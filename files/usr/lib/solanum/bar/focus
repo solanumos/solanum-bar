@@ -28,7 +28,7 @@ hold() {
 
 tell() {
   notify-send -a Focus -- "$1" "$2" || true
-  pw-play "$chime" >/dev/null 2>&1 &
+  pw-play "$chime" >/dev/null 2>&1 9>&- &
 }
 
 save() {
