@@ -35,6 +35,7 @@ struct One {
 
 #[derive(Default)]
 struct News {
+    failed: Option<String>,
     installed: bool,
     running: bool,
     phones: Vec<One>,
@@ -69,17 +70,24 @@ fn one(value: &Value) -> One {
 }
 
 fn read() -> News {
-    let Some(found) = there(PHONE)
-        .then(|| json(PHONE, &["--json"]).ok())
-        .flatten()
-    else {
+    if !there(PHONE) {
         return News::default();
+    }
+    let found = match json(PHONE, &["--json"]) {
+        Ok(found) => found,
+        Err(why) => {
+            return News {
+                failed: Some(why),
+                ..News::default()
+            };
+        }
     };
     let network = there(TRUST)
         .then(|| json(TRUST, &["--json"]).ok())
         .flatten();
     let away = network.filter(|network| network["trusted"] != true && network["trustable"] == true);
     News {
+        failed: None,
         installed: found["installed"] == true,
         running: found["running"] == true,
         phones: found["phones"]
@@ -146,6 +154,9 @@ impl One {
 
 impl Panel {
     fn words(&self, news: &News) -> String {
+        if let Some(why) = &news.failed {
+            return why.clone();
+        }
         let words = match news {
             News {
                 installed: false, ..
@@ -164,7 +175,8 @@ impl Panel {
 
     fn show(&self, news: News) {
         top::tell(&self.title, &self.words(&news));
-        self.get.set_visible(!news.installed && there(STORE));
+        let missing = !news.installed && news.failed.is_none();
+        self.get.set_visible(missing && there(STORE));
         if news.installed && !news.running && !self.woken.replace(true) {
             later(|| run(PHONE, &words(&["wake"]), None), |_| {});
         }
