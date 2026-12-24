@@ -4,6 +4,13 @@ now() {
   read -r up _ </proc/uptime
   echo "${up%.*}${up#*.}"
 }
+rests() {
+  at=0 stat=""
+  { read -r stat <"$1/stat"; } 2>/dev/null || return 0
+  { read -r at <"$1/wchan"; } 2>/dev/null
+  set -- ${stat##*") "}
+  [ "$1" = S ] && [ "${at#*futex}" = "$at" ]
+}
 begin=$(now)
 hz=$(getconf CLK_TCK)
 mkdir -p "${stamp%/*}" && exec 9>>"$stamp" || exit 1
@@ -19,6 +26,8 @@ for process in /proc/[0-9]*; do
   [ "$ready" -le $((begin + 300)) ] || continue
   rest=$((ready - $(now)))
   [ "$rest" -le 0 ] || sleep "$((rest / 100)).$((rest / 10 % 10))$((rest % 10))"
+  late=$(($(now) + 50))
+  until rests "$process" || [ "$(now)" -ge "$late" ]; do sleep 0.01; done
   kill -USR2 "${process#/proc/}" 2>/dev/null && now >"$stamp"
 done
 exit 0

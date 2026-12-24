@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+phone="$(solanum-phone --json 2>/dev/null | jq -c '[.phones[] | select(.paired and .reachable)][0] // empty')" || exit 0
+[[ -n $phone ]] || exit 0
+jq -c '
+  (.battery != null and .battery < 15 and (.charging | not)) as $low
+  | (if $low then "╱╱ " else "" end) as $mark
+  | (if .battery == null then "" else " \(.battery)" end) as $level
+  | {
+      text: "\($mark)PHONE\($level)",
+      alt: "\($mark)PHONE\($level | sub(" "; "\n"))",
+      class: (if $low then "low" else "on" end),
+      tooltip: (.name + (if .battery == null then "" else ", \(.battery)%" end) + (if .charging then ", charging" else "" end))
+    }' <<<"$phone"

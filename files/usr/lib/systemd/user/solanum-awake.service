@@ -1,0 +1,10 @@
+[Unit]
+Description=Stay awake, so the screen stays on until this ends
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=idle --who=Solanum "--why=Stay awake is on" --mode=block sleep infinity
+ExecStartPost=/usr/bin/mkdir -p %t/solanum/bar
+ExecStartPost=/usr/bin/touch %t/solanum/bar/awake
+ExecStopPost=/usr/bin/rm -f %t/solanum/bar/awake

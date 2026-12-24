@@ -1,5 +1,6 @@
 {
   "custom/accessibility": {
-    "exec-if": "true"
+    "exec-if": "true",
+    "interval": 10
   }
 }

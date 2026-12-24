@@ -1,0 +1,11 @@
+[Unit]
+Description=Ask for the weather, when it's on
+StartLimitIntervalSec=20min
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/solanum-weather update
+Restart=on-failure
+RestartSec=2min

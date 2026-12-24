@@ -1,6 +1,6 @@
 * {
   font-family: "{{ display }}";
-  font-size: {{ display-size }}px;
+  font-size: {{ display-size_pt }}pt;
   border: none;
   border-radius: 0;
   min-height: 0;
@@ -27,9 +27,17 @@ window#waybar.left {
 }
 
 .modules-left > widget > *,
-.modules-center > widget > *,
-.modules-right > widget > * {
+.modules-center > widget > * {
   padding: 0 8px;
+}
+
+.modules-right > widget > *,
+#load > widget > * {
+  padding: 0 12px;
+}
+
+#load {
+  padding: 0;
 }
 
 tooltip {
@@ -59,11 +67,42 @@ tooltip label {
   color: {{ fg }};
 }
 
+#workspaces button.urgent {
+  color: {{ fg }};
+  box-shadow: inset 0 -4px 0 0 {{ fg }};
+}
+
 #workspaces button.focused,
-#workspaces button.urgent,
 #mode {
   color: {{ bg }};
   background-color: {{ fg }};
+}
+
+#clock:hover,
+#mpris:hover,
+#cpu:hover,
+#memory:hover,
+#custom-processor:hover,
+#custom-memory:hover,
+#network:hover,
+#bluetooth:hover,
+#pulseaudio:hover,
+#backlight:hover,
+#battery:hover,
+#custom-power:hover,
+#power-profiles-daemon:hover,
+#custom-awake:hover,
+#idle_inhibitor:hover,
+#scratchpad:hover,
+#language:hover,
+#custom-search:hover,
+#custom-focus:hover,
+#custom-weather:hover,
+#custom-notifications:hover,
+#custom-vpn:hover,
+#custom-phone:hover,
+#custom-accessibility:hover {
+  background-color: {{ dim }};
 }
 
 #mpris.paused {
@@ -103,11 +142,10 @@ menuitem:disabled {
 #network.disconnected,
 #network.disabled,
 #bluetooth.off,
-#bluetooth.disabled {
-  color: {{ fg-2 }};
-}
-
-#pulseaudio.muted {
+#bluetooth.disabled,
+#pulseaudio.muted,
+#idle_inhibitor.deactivated,
+#custom-accessibility.off {
   color: {{ fg-2 }};
 }
 
@@ -116,8 +154,12 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
-#privacy,
-#idle_inhibitor.activated {
+#privacy {
+  color: {{ bg }};
+  background-color: {{ fg }};
+}
+
+#custom-phone.low {
   color: {{ bg }};
   background-color: {{ fg }};
 }
@@ -127,25 +169,15 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
-#custom-focus.focus {
-  color: {{ bg }};
-  background-color: {{ fg }};
-}
-
-#custom-notifications.quiet {
-  color: {{ bg }};
-  background-color: {{ fg }};
-}
-
-#custom-accessibility.on {
-  color: {{ bg }};
-  background-color: {{ fg }};
-}
-
 window#waybar.left .modules-left > widget > *,
 window#waybar.left .modules-center > widget > *,
-window#waybar.left .modules-right > widget > * {
+window#waybar.left .modules-right > widget > *,
+window#waybar.left #load > widget > * {
   padding: 4px;
+}
+
+window#waybar.left #load {
+  padding: 0;
 }
 
 window#waybar.left #workspaces button {

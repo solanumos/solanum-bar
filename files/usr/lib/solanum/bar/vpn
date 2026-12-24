@@ -12,15 +12,9 @@ vpns() {
 }
 
 show() {
-  local list names
-  list="$(vpns)"
-  [[ -n $list ]] || return 0
-  names="$(awk -F '\t' '$1 == "on" { print $2 }' <<<"$list" | paste -sd , | sed 's/,/, /g')"
-  if [[ -n $names ]]; then
-    jq -cn --arg tooltip "Connected to $names" '{text: "■ VPN", alt: "■\nVPN", class: "on", $tooltip}'
-  else
-    jq -cn '{text: "□ VPN", alt: "□\nVPN", class: "off", tooltip: "Not connected"}'
-  fi
+  local names
+  names="$(vpns | awk -F '\t' '$1 == "on" { print $2 }' | paste -sd , | sed 's/,/, /g')"
+  [[ -z $names ]] || jq -cn --arg tooltip "Connected to $names" '{text: "■ VPN", alt: "■\nVPN", class: "on", $tooltip}'
 }
 
 pick() {

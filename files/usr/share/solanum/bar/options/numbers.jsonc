@@ -1,0 +1,5 @@
+{
+  "group/load": {
+    "modules": ["cpu", "memory", "custom/heat"]
+  }
+}

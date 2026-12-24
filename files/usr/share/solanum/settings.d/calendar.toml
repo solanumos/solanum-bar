@@ -1,0 +1,75 @@
+[[row]]
+name = "bar.calendar-first"
+page = "bar"
+section = "Calendar"
+label = "Weeks start on"
+help = "In the calendar a click on the clock opens"
+keywords = ["first day", "week", "monday", "sunday"]
+kind = "choice"
+conf = "bar/calendar.conf"
+key = "first"
+
+[[row.choice]]
+value = "locale"
+label = "Your region's first day"
+
+[[row.choice]]
+value = "monday"
+label = "Monday"
+
+[[row.choice]]
+value = "saturday"
+label = "Saturday"
+
+[[row.choice]]
+value = "sunday"
+label = "Sunday"
+
+[[row]]
+name = "bar.calendar-weeks"
+page = "bar"
+section = "Calendar"
+label = "Week numbers"
+help = "Beside each week of the calendar"
+keywords = ["iso week"]
+kind = "toggle"
+conf = "bar/calendar.conf"
+key = "weeks"
+
+[[row]]
+name = "bar.calendar-second"
+page = "bar"
+section = "Calendar"
+label = "Second calendar"
+help = "Its day under each day; the Islamic one is the reckoned calendar, so it can be a day from the one that's announced"
+keywords = ["hijri", "islamic", "persian", "jalali", "hebrew", "jewish", "ramadan"]
+kind = "choice"
+conf = "bar/calendar.conf"
+key = "second"
+
+[[row.choice]]
+value = "none"
+label = "None"
+
+[[row.choice]]
+value = "islamic"
+label = "Islamic"
+
+[[row.choice]]
+value = "persian"
+label = "Persian"
+
+[[row.choice]]
+value = "hebrew"
+label = "Hebrew"
+
+[[row]]
+name = "bar.calendar-zones"
+page = "bar"
+section = "Calendar"
+label = "Time elsewhere"
+help = "Time zones with spaces between, such as Asia/Tokyo Europe/Berlin; their time is under the calendar"
+keywords = ["world clock", "time zone", "cities"]
+kind = "text"
+conf = "bar/calendar.conf"
+key = "zones"

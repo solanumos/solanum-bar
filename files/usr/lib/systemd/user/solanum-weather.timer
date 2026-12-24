@@ -1,0 +1,11 @@
+[Unit]
+Description=Ask for the weather every half hour, when it's on
+PartOf=graphical-session.target
+
+[Timer]
+OnActiveSec=10s
+OnCalendar=*:00/30
+RandomizedDelaySec=3min
+
+[Install]
+WantedBy=solanum-session.target

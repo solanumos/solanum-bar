@@ -1,0 +1,190 @@
+window.popup box.panel {
+  padding: 2px;
+  background-color: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+
+window.popup box.content > entry {
+  margin: 16px 16px 0;
+}
+
+window.popup box.sections {
+  padding: 0;
+}
+
+window.popup box.sections > label.help {
+  padding: 16px;
+}
+
+window.popup box.sections > box > label.heading,
+window.popup list.rows > label.heading {
+  padding: 16px 16px 4px;
+}
+
+window.popup list.rows > row {
+  padding: 8px 16px;
+}
+
+window.popup list.rows > row:last-child:not(:focus-within) {
+  box-shadow: none;
+}
+
+window.popup list.rows > row:not(.activatable):hover {
+  background-color: transparent;
+}
+
+window.popup list.rows > row.head {
+  padding: 16px 16px 8px;
+  box-shadow: none;
+}
+
+window.popup list.rows > row.head label.label {
+  font-weight: 400;
+}
+
+window.popup list.rows > row.head label.detail {
+  color: var(--ink);
+}
+
+window.popup list.rows > row.head label.help {
+  margin-top: 4px;
+}
+
+window.popup list.rows > row.head:not(.activatable) label.help {
+  margin-bottom: 8px;
+}
+
+window.popup list.rows > row.head.lined {
+  box-shadow: inset 0 -1px 0 0 var(--line);
+}
+
+window.popup list.rows > row.head.pictured label.help {
+  margin-bottom: 0;
+}
+
+window.popup list.rows > row.head.pictured {
+  padding-bottom: 16px;
+}
+
+window.popup list.rows > row.slider box.text {
+  min-width: 72pt;
+}
+
+window.popup list.rows > row.slider label.reading {
+  min-width: 36pt;
+}
+
+window.popup list.rows > row:not(.head):not(:hover):not(:focus-within) box.control > button {
+  opacity: 0;
+}
+
+window.popup list.rows > row:hover label.figure,
+window.popup list.rows > row:focus-within label.figure {
+  opacity: 0;
+}
+
+window.popup box.now {
+  padding: 8px 16px 16px;
+  box-shadow: inset 0 -1px 0 0 var(--line);
+}
+
+window.popup box.now label.title {
+  font-size: 33pt;
+  line-height: 36pt;
+}
+
+window.popup box.now label.sky {
+  font-weight: 600;
+}
+
+window.popup list.rows > row.ahead box.text {
+  min-width: 56px;
+  padding-right: 8px;
+}
+
+window.popup list.rows > row.ahead box.text:dir(rtl) {
+  padding: 0 0 0 8px;
+}
+
+window.popup list.rows > row.ahead label.detail {
+  min-width: 40px;
+}
+
+window.popup list.rows > row.ahead label.high {
+  color: var(--ink);
+}
+
+window.popup scrollbar.vertical {
+  margin-left: -8px;
+}
+
+window.popup scrollbar.vertical:dir(rtl) {
+  margin: 0 -8px 0 0;
+}
+
+window.popup box.hints {
+  margin-top: -1px;
+  padding: 8px 16px;
+}
+
+window.popup overlay.cover {
+  box-shadow: inset 0 0 0 1px var(--soft);
+}
+
+window.popup overlay.cover > picture {
+  margin: 1px;
+}
+
+window.popup box.month {
+  padding: 8px 16px 0;
+}
+
+window.popup grid.days {
+  margin: 8px 8px -8px;
+}
+
+window.popup grid.days:focus-visible {
+  outline: none;
+}
+
+window.popup grid.days label.weekday {
+  padding: 4px 0;
+}
+
+window.popup grid.days box.day {
+  padding: 8px 0;
+}
+
+window.popup grid.days box.day.other {
+  color: var(--soft);
+}
+
+window.popup grid.days box.day.today {
+  background-color: var(--fg);
+  color: var(--bg);
+}
+
+window.popup grid.days box.day.today label.second {
+  color: var(--bg);
+}
+
+window.popup grid.days box.day.chosen {
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+
+window.popup overlay.graph > .ground {
+  color: var(--dim);
+}
+
+window.popup overlay.graph > .quiet {
+  color: var(--line);
+}
+
+window.popup label.time {
+  color: var(--soft);
+  font-feature-settings: "tnum";
+}
+
+window.popup list.rows > row button:disabled {
+  box-shadow: none;
+}

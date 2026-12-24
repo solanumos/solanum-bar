@@ -23,23 +23,17 @@
   },
   "clock": {
     "format": "{:%a %d %b  %H:%M}",
-    "tooltip-format": "{calendar}",
-    "calendar": {
-      "mode": "month",
-      "format": {
-        "today": "<b><u>{}</u></b>"
-      }
-    },
-    "actions": {
-      "on-scroll-up": "shift_down",
-      "on-scroll-down": "shift_up"
-    }
+    "tooltip": false,
+    "on-click": "solanum-popup calendar"
   },
   "mpris": {
     "format": "{dynamic}",
     "format-paused": "PAUSED {dynamic}",
     "dynamic-len": 40,
+    "max-length": 64,
     "tooltip-format": "{player}: {dynamic}",
+    "on-click": "solanum-popup media",
+    "on-click-middle": "playerctl play-pause",
     "on-scroll-up": "playerctl previous",
     "on-scroll-down": "playerctl next"
   },
@@ -48,16 +42,16 @@
     "spacing": 8
   },
   "cpu": {
-    "format": "CPU {usage}",
-    "format-critical": "╱╱ CPU {usage}",
+    "format": "CPU {usage}%",
+    "format-critical": "╱╱ CPU {usage}%",
     "states": {
       "critical": 85
     },
     "on-click": "x-terminal-emulator -e top"
   },
   "memory": {
-    "format": "MEM {percentage}",
-    "format-critical": "╱╱ MEM {percentage}",
+    "format": "MEM {percentage}%",
+    "format-critical": "╱╱ MEM {percentage}%",
     "states": {
       "critical": 90
     },
@@ -72,55 +66,90 @@
     "critical-threshold": 90,
     "tooltip-format": "{temperatureC} °C"
   },
+  "group/load": {
+    "orientation": "inherit",
+    "modules": ["custom/processor", "custom/memory", "custom/heat"]
+  },
+  "custom/processor": {
+    "format": "CPU {text}%",
+    "exec": "cat $XDG_RUNTIME_DIR/solanum/bar/processor 2>/dev/null",
+    "signal": 14,
+    "tooltip-format": "In use over the last half minute",
+    "on-click": "x-terminal-emulator -e top"
+  },
+  "custom/memory": {
+    "format": "MEM {text}%",
+    "exec": "cat $XDG_RUNTIME_DIR/solanum/bar/memory 2>/dev/null",
+    "signal": 15,
+    "tooltip-format": "In use over the last half minute",
+    "on-click": "x-terminal-emulator -e top"
+  },
+  "custom/heat": {
+    "format": "TEMP {text}°",
+    "exec": "cat $XDG_RUNTIME_DIR/solanum/bar/heat 2>/dev/null",
+    "signal": 16,
+    "tooltip-format": "Over the last half minute"
+  },
   "network": {
-    "format-wifi": "WIFI",
+    "format-wifi": "{essid}",
     "format-ethernet": "WIRED",
     "format-linked": "WIRED",
     "format-disconnected": "OFFLINE",
     "format-disabled": "NET OFF",
+    "min-length": 5,
+    "max-length": 16,
     "tooltip-format-wifi": "{essid}, {signalStrength}%, {ipaddr}",
     "tooltip-format-ethernet": "{ifname}, {ipaddr}",
     "tooltip-format-disconnected": "Not connected",
-    "on-click": "nm-connection-editor"
+    "on-click": "solanum-popup network",
+    "on-click-right": "nm-connection-editor"
   },
   "bluetooth": {
-    "format": "BT",
-    "format-off": "BT OFF",
-    "format-disabled": "BT OFF",
+    "format": "",
     "format-connected": "BT {num_connections}",
-    "format-no-controller": "",
     "tooltip-format": "{controller_alias}",
     "tooltip-format-connected": "{device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}",
-    "on-click": "blueman-manager"
+    "on-click": "solanum-popup bluetooth",
+    "on-click-right": "blueman-manager"
   },
   "pulseaudio": {
-    "format": "VOL {volume}",
+    "format": "VOL {volume}%",
     "format-muted": "VOL MUTE",
     "scroll-step": 5,
     "max-volume": 100,
     "tooltip-format": "{desc}",
-    "on-click": "pavucontrol",
-    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    "on-click": "solanum-popup sound",
+    "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "pavucontrol"
   },
   "backlight": {
-    "format": "LIGHT {percent}",
+    "format": "LIGHT {percent}%",
     "scroll-step": 5,
-    "tooltip": false
+    "tooltip": false,
+    "on-click": "solanum-popup light"
   },
   "battery": {
-    "format": "BAT {capacity}",
-    "format-charging": "CHG {capacity}",
-    "format-plugged": "AC {capacity}",
+    "format": "BAT {capacity}%",
+    "format-charging": "CHARGING {capacity}%",
+    "format-plugged": "PLUGGED {capacity}%",
     "format-full": "BAT FULL",
-    "format-warning": "▒ BAT {capacity}",
-    "format-critical": "╱╱ BAT {capacity}",
+    "format-warning": "▒ BAT {capacity}%",
+    "format-critical": "╱╱ BAT {capacity}%",
     "states": {
       "warning": 30,
       "critical": 15
     },
     "tooltip-format": "{timeTo}",
-    "on-click": "solanum-launcher system"
+    "on-click": "solanum-popup power",
+    "on-click-right": "solanum-launcher system"
+  },
+  "custom/power": {
+    "exec": "/usr/lib/solanum/bar/power",
+    "interval": "once",
+    "tooltip": false,
+    "on-click": "solanum-popup power",
+    "on-click-right": "solanum-launcher system"
   },
   "power-profiles-daemon": {
     "format": "{icon}",
@@ -136,14 +165,22 @@
     "icon-size": 12,
     "icon-spacing": 8
   },
+  "custom/awake": {
+    "format": "■ STAY AWAKE",
+    "exec": "echo on",
+    "exec-if": "test -e $XDG_RUNTIME_DIR/solanum/bar/awake",
+    "signal": 17,
+    "tooltip-format": "The screen stays on until you turn this off",
+    "on-click": "/usr/lib/solanum/bar/awake"
+  },
   "idle_inhibitor": {
     "format": "{icon}",
     "format-icons": {
-      "activated": "■ AWAKE",
-      "deactivated": "□ AWAKE"
+      "activated": "■ STAY AWAKE",
+      "deactivated": "□ STAY AWAKE"
     },
-    "tooltip-format-activated": "Staying awake until you click again",
-    "tooltip-format-deactivated": "Click to stay awake"
+    "tooltip-format-activated": "The screen stays on until you turn this off",
+    "tooltip-format-deactivated": "Keeps the screen on while it's marked"
   },
   "sway/scratchpad": {
     "format": "HIDDEN {count}",
@@ -168,7 +205,7 @@
     "exec": "/usr/lib/solanum/bar/recording",
     "exec-if": "command -v solanum-record >/dev/null",
     "return-type": "json",
-    "interval": 1,
+    "signal": 8,
     "escape": true,
     "on-click": "solanum-record stop"
   },
@@ -176,29 +213,47 @@
     "exec": "/usr/lib/solanum/bar/focus",
     "exec-if": "test -e ~/.local/state/solanum/focus",
     "return-type": "json",
-    "interval": 1,
+    "signal": 13,
     "on-click": "/usr/lib/solanum/bar/focus pick"
+  },
+  "custom/weather": {
+    "exec": "solanum-weather bar",
+    "return-type": "json",
+    "interval": 300,
+    "signal": 10,
+    "escape": true,
+    "on-click": "solanum-popup weather"
   },
   "custom/notifications": {
     "exec": "/usr/lib/solanum/bar/notifications",
     "exec-if": "command -v dunstctl >/dev/null",
     "return-type": "json",
-    "interval": 5,
     "signal": 9,
-    "on-click": "/usr/lib/solanum/bar/notifications pick"
+    "on-click": "solanum-popup notifications",
+    "on-click-right": "/usr/lib/solanum/bar/notifications pick"
   },
   "custom/vpn": {
     "exec": "/usr/lib/solanum/bar/vpn",
     "exec-if": "command -v nmcli >/dev/null",
     "return-type": "json",
-    "interval": 10,
-    "on-click": "/usr/lib/solanum/bar/vpn pick"
+    "signal": 11,
+    "on-click": "solanum-popup vpn",
+    "on-click-right": "/usr/lib/solanum/bar/vpn pick"
+  },
+  "custom/phone": {
+    "exec": "/usr/lib/solanum/bar/phone",
+    "exec-if": "command -v solanum-phone >/dev/null",
+    "return-type": "json",
+    "signal": 12,
+    "escape": true,
+    "on-click": "solanum-popup phone",
+    "on-click-right": "kdeconnect-app"
   },
   "custom/accessibility": {
     "exec": "/usr/lib/solanum/bar/accessibility",
     "exec-if": "false",
     "return-type": "json",
-    "interval": 10,
+    "interval": "once",
     "on-click": "/usr/lib/solanum/bar/accessibility pick"
   },
   "wlr/taskbar": {

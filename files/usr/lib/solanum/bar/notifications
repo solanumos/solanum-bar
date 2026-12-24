@@ -6,31 +6,32 @@ quiet() {
 }
 
 show() {
-  local count text=BELL class=bell tooltip="No notifications"
-  count="$(dunstctl count history 2>/dev/null)" || return 0
-  if quiet; then
-    text=QUIET
-    class=quiet
-    tooltip="Do not disturb is on"
-  fi
-  if ((count > 0)); then
-    text+=" $count"
-    tooltip+=", $count to read"
-    [[ $class == quiet ]] || tooltip="$count to read"
-  fi
-  jq -cn --arg text "$text" --arg class "$class" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
+  local seen
+  { read -r seen <"${XDG_RUNTIME_DIR:-/run/user/$UID}/solanum/bar/read"; } 2>/dev/null || seen=0
+  [[ $seen =~ ^[0-9]+$ ]] || seen=0
+  jq -cn --argjson seen "$seen" '
+    input as $rules
+    | ([input.data[0][] | select(.timestamp.data > $seen)] | length) as $new
+    | any($rules.data[0][]; .name.data == "do-not-disturb" and .enabled.data) as $quiet
+    | select($quiet or $new > 0)
+    | ([if $quiet then "■ QUIET" else "ALERTS" end, if $new > 0 then "\($new)" else empty end] | join(" ")) as $text
+    | {
+        $text,
+        alt: ($text | gsub(" "; "\n")),
+        class: (if $quiet then "quiet" else "waiting" end),
+        tooltip: ([if $quiet then "Do not disturb is on" else empty end, if $new > 0 then "\($new) to read" else empty end] | join(", "))
+      }' <(dunstctl rules --json 2>/dev/null) <(dunstctl history 2>/dev/null) 2>/dev/null || true
 }
 
 pick() {
   local quiet="Turn on do not disturb" picked
   ! quiet || quiet="Turn off do not disturb"
-  picked="$(printf '%s\n' "Show the last one" "Clear" "$quiet" | /usr/lib/solanum/pick notifications --lines 3)" || exit 0
+  picked="$(printf '%s\n' "Show the last one again" "Clear them all" "$quiet" | /usr/lib/solanum/pick notifications --lines 3)" || exit 0
   case "$picked" in
-    "Show the last one") dunstctl history-pop ;;
-    Clear) dunstctl close-all && dunstctl history-clear ;;
+    "Show the last one again") dunstctl history-pop ;;
+    "Clear them all") dunstctl close-all && dunstctl history-clear ;;
     "$quiet") dunstctl rule do-not-disturb toggle ;;
   esac
-  pkill -RTMIN+9 -x waybar || true
 }
 
 case "${1:-}" in
