@@ -11,9 +11,10 @@ use crate::code;
 use crate::feed::later;
 use crate::find::say;
 use crate::shell::{Shell, there};
-use crate::tool::{json, keep, words};
+use crate::tool::{json, json_within, keep, words};
 
 const TRUST: &str = "solanum-trust";
+const CHECKING: u64 = 30;
 const METERED: &str = "On a metered network the automatic updates wait";
 const PRIVATE: &str = "Fixed and changing hide the Wi-Fi card's own address from the network";
 const ADDRESS: &str = "Such as 192.168.1.50/24 192.168.1.1, or nothing for the network's own";
@@ -255,7 +256,7 @@ pub fn check(shell: &Rc<Shell>) {
     busy.status(Some(Status::Running));
     page.add(&busy);
     later(
-        || json(WIFI, &["check", "--json"]),
+        || json_within(CHECKING, WIFI, &["check", "--json"]),
         move |found| {
             page.remove(&busy);
             let found = match found {
