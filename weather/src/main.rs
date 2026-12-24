@@ -1,11 +1,10 @@
 mod bar;
 mod fetch;
-mod place;
 
 use std::env;
 use std::process::ExitCode;
 
-use bar_forecast::{Weather, clock, round};
+use bar_forecast::{Weather, clock, here, round};
 use solanum_common::log;
 use solanum_common::words::{self, t};
 
@@ -38,7 +37,7 @@ fn update() -> Result<(), String> {
         let gone = Weather::forget();
         return gone.map_err(|error| t("The weather can't be forgotten: %s", &[&error]));
     }
-    let weather = fetch::weather(place::here()?, bar_forecast::units())?;
+    let weather = fetch::weather(here()?, bar_forecast::units())?;
     weather
         .write()
         .map_err(|error| t("The weather can't be saved: %s", &[&error]))
