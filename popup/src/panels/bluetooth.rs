@@ -59,6 +59,10 @@ fn why(error: &io::Error) -> String {
         return t("Bluetooth isn't running", &[]);
     }
     let said = error.to_string();
+    if said.contains("rfkill") {
+        let words = "Bluetooth is blocked: press the wireless key, or turn off airplane mode";
+        return t(words, &[]);
+    }
     match said.split_once(": ") {
         Some((name, rest)) if name.starts_with("org.") => rest.to_string(),
         _ => said,
