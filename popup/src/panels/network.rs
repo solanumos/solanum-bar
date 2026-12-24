@@ -275,6 +275,10 @@ impl Panel {
             return;
         }
         let saved = news.saved.iter().find(|one| one.kind == CABLE).cloned();
+        let saved = saved.map(|saved| Saved {
+            path: "/".to_string(),
+            ..saved
+        });
         let (cables, name) = (self.cables.clone(), name.to_string());
         let word = match device.connected {
             true => t("Disconnecting", &[]),
