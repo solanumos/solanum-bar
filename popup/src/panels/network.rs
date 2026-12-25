@@ -22,6 +22,9 @@ use crate::top;
 pub const WIFI: &str = "solanum-wifi";
 const EVERY: Duration = Duration::from_secs(5);
 const SCAN: Duration = Duration::from_secs(10);
+const SERVICE: &str = "org.freedesktop.NetworkManager";
+const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
+const UNPLUGGED: u32 = 20;
 const WIRELESS: &str = "802-11-wireless";
 const CABLE: &str = "802-3-ethernet";
 
@@ -31,6 +34,7 @@ struct News {
     on: bool,
     wifi: Option<Device>,
     cables: Vec<Device>,
+    empty: Vec<String>,
     networks: Vec<Network>,
     saved: Vec<Saved>,
 }
@@ -85,11 +89,18 @@ fn read(bus: Option<&Bus>, scanned: &mut Option<Instant>) -> News {
         nm.networks(wifi).unwrap_or_default()
     });
     let wired = |one: &Device| one.kind == Kind::Wired;
+    let cables: Vec<Device> = devices.into_iter().filter(wired).collect();
+    let unplugged = |one: &&Device| {
+        let state = bus.and_then(|bus| bus.property(SERVICE, &one.path, DEVICE, "State").ok());
+        state == Some(UNPLUGGED)
+    };
+    let empty = cables.iter().filter(unplugged);
     News {
         there: true,
         on,
         wifi,
-        cables: devices.into_iter().filter(wired).collect(),
+        empty: empty.map(|one| one.name.clone()).collect(),
+        cables,
         networks: networks.unwrap_or_default(),
         saved: nm.saved().unwrap_or_default(),
     }
@@ -138,28 +149,31 @@ impl News {
         }
     }
 
-    fn cable(&self, one: &Device) -> Item {
+    fn cable(&self, at: usize, one: &Device) -> Item {
+        let empty = self.empty.contains(&one.name);
         Item {
             id: one.name.clone(),
-            label: match one.connection.as_str() {
-                "" => one.name.clone(),
-                name => name.to_string(),
+            label: match self.cables.len() {
+                1 => t("Cable", &[]),
+                _ => t("Cable %d", &[&(at + 1)]),
             },
-            word: match one.connected {
-                true => t("Connected", &[]),
-                false => String::new(),
+            word: match (one.connected, one.connection.is_empty()) {
+                (true, _) => t("Connected", &[]),
+                (false, false) => t("Connecting", &[]),
+                (false, true) => String::new(),
             },
             help: match (one.connected, one.connection.is_empty()) {
-                (true, true) => String::new(),
-                (true, false) => one.name.clone(),
-                _ => t("Not connected", &[]),
+                _ if empty => t("No cable plugged in", &[]),
+                (false, true) => t("Not connected", &[]),
+                _ => String::new(),
             },
             figure: String::new(),
             press: match one.connected {
+                _ if empty => String::new(),
                 true => t("Disconnect", &[]),
                 false => t("Connect", &[]),
             },
-            more: there(WIFI),
+            more: !empty && there(WIFI),
             on: one.connected,
         }
     }
@@ -209,7 +223,8 @@ impl Panel {
         }
         self.air.show(&items);
         let looking = news.on && news.wifi.is_some() && items.is_empty();
-        let cables: Vec<Item> = news.cables.iter().map(|one| news.cable(one)).collect();
+        let cables = news.cables.iter().enumerate();
+        let cables: Vec<Item> = cables.map(|(at, one)| news.cable(at, one)).collect();
         self.cables.show(&cables);
         drop(order);
         self.news.replace(news);
@@ -271,7 +286,7 @@ impl Panel {
             return;
         };
         if act == Act::More {
-            details::cable(self);
+            details::cable(self, name);
             return;
         }
         let saved = news.saved.iter().find(|one| one.kind == CABLE).cloned();

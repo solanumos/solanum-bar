@@ -42,7 +42,7 @@ pub fn open(panel: &Rc<Panel>, ssid: &str) {
     let saved = news.saved(ssid).cloned();
     let (_, page) = panel.shell.view("details", ssid);
     if let Some(saved) = saved.filter(|_| there(WIFI)) {
-        read(panel, &page, &saved.uuid);
+        read(panel, &page, &saved.uuid, None);
         return;
     }
     if let Some(network) = news.network(ssid) {
@@ -55,17 +55,23 @@ pub fn open(panel: &Rc<Panel>, ssid: &str) {
     }
 }
 
-pub fn cable(panel: &Rc<Panel>) {
+pub fn cable(panel: &Rc<Panel>, port: &str) {
     let (_, page) = panel.shell.view("details", &t("The cable", &[]));
-    read(panel, &page, "cable");
+    read(panel, &page, "cable", Some(port));
 }
 
-fn read(panel: &Rc<Panel>, page: &Page, id: &str) {
+fn read(panel: &Rc<Panel>, page: &Page, id: &str, port: Option<&str>) {
     let (panel, page, id) = (panel.clone(), page.clone(), id.to_string());
+    let port = port.map(str::to_string);
     later(
         move || json(WIFI, &["details", &id, "--json"]),
         move |found| match found {
-            Ok(about) => show(&panel, &page, &about),
+            Ok(about) => {
+                show(&panel, &page, &about);
+                if let Some(port) = port {
+                    page.add(&Row::note(&t("Port", &[]), &port));
+                }
+            }
             Err(why) => page.add(&Row::note(&why, "")),
         },
     );
