@@ -6,10 +6,11 @@ use solanum_common::look::{self, Page, Row};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use super::{Panel, WIFI, join};
+use super::{Panel, WIFI, join, safety};
 use crate::code;
 use crate::feed::later;
 use crate::find::say;
+use crate::items::Act;
 use crate::shell::{Shell, there};
 use crate::tool::{json, json_within, keep, words};
 
@@ -51,7 +52,15 @@ pub fn open(panel: &Rc<Panel>, ssid: &str) {
             &t("Signal", &[]),
             &format!("{}%", network.strength),
         ));
-        page.add(&Row::note(&item.help, ""));
+        let safety = t(safety(network.lock), &[]);
+        page.add(&Row::note(&t("Security", &[]), &safety));
+        let (weak, ssid) = (Rc::downgrade(panel), ssid.to_string());
+        page.add(&Row::button(&item.press, "").on_change(move |_| {
+            if let Some(panel) = weak.upgrade() {
+                panel.shell.back();
+                panel.press(&ssid, Act::First);
+            }
+        }));
     }
 }
 
