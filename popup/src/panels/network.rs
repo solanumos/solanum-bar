@@ -106,6 +106,15 @@ fn read(bus: Option<&Bus>, scanned: &mut Option<Instant>) -> News {
     }
 }
 
+fn safety(lock: Lock) -> &'static str {
+    match lock {
+        Lock::Open => "No password",
+        Lock::Password | Lock::Wpa3 => "Needs a password",
+        Lock::Enterprise => "Needs a username",
+        Lock::Old => "Easily broken (WEP)",
+    }
+}
+
 impl News {
     fn saved(&self, ssid: &str) -> Option<&Saved> {
         let ours = |one: &&Saved| one.kind == WIRELESS && one.ssid == ssid;
@@ -122,10 +131,9 @@ impl News {
         let (press, words) = match (one.active, saved, one.lock) {
             (true, ..) => ("Disconnect", ""),
             (false, true, _) => ("Connect", "Saved"),
-            (false, false, Lock::Open) => ("Join", "Open"),
-            (false, false, Lock::Password | Lock::Wpa3) => ("Join", "Needs a password"),
-            (false, false, Lock::Enterprise) => ("Sign in", "Needs a username"),
-            (false, false, Lock::Old) => ("Set up", "Easily broken (WEP)"),
+            (false, false, Lock::Enterprise) => ("Sign in", safety(one.lock)),
+            (false, false, Lock::Old) => ("Set up", safety(one.lock)),
+            (false, false, _) => ("Join", safety(one.lock)),
         };
         Item {
             id: one.ssid.clone(),
