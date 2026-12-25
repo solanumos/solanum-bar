@@ -26,6 +26,19 @@ hold() {
   dunstctl rule focus "$1" >/dev/null 2>&1 || true
 }
 
+held() {
+  local file line part=""
+  for file in "$HOME"/.config/solanum/notifications/*.conf; do
+    [[ -f $file ]] || continue
+    while read -r line || [[ -n $line ]]; do
+      case "$line" in
+        "["*) part="$line" ;;
+        *) [[ $part != "[focus]" || ! $line =~ ^skip_display\ *=\ *(false|no)$ ]] || return 1 ;;
+      esac
+    done <"$file"
+  done
+}
+
 tell() {
   notify-send -a Focus -- "$1" "$2" || true
   pw-play "$chime" >/dev/null 2>&1 9>&- &
@@ -74,6 +87,7 @@ show() {
   if [[ $phase == focus ]]; then
     mark="■ "
     tooltip="Notifications are held"
+    held || tooltip="Notifications still show"
   fi
   jq -cn --arg text "$mark$(printf '%s %d:%02d' "${phase^^}" $((left / 60)) $((left % 60)))" \
     --arg class "$phase" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
