@@ -15,6 +15,7 @@ rest() {
   for file in /usr/share/solanum/bar/focus.conf /etc/solanum/bar/focus.conf "$HOME/.config/solanum/bar/focus.conf"; do
     [[ -f $file ]] || continue
     while IFS='=' read -r key value || [[ -n $key ]]; do
+      key="${key#$'\xef\xbb\xbf'}"
       key="${key//[[:space:]]/}"
       value="${value//[[:space:]]/}"
       [[ $key != break || ! $value =~ ^[1-9][0-9]?$ ]] || minutes="$value"
