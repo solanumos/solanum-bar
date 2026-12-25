@@ -40,6 +40,15 @@ held() {
   done
 }
 
+known() {
+  local number='^[1-9][0-9]{0,11}$'
+  read -r phase end length <"$state" || true
+  [[ $phase =~ ^(focus|break)$ && $end =~ $number && $length =~ $number ]] || {
+    stop
+    return 1
+  }
+}
+
 tell() {
   notify-send -a Focus -- "$1" "$2" || true
   pw-play "$chime" >/dev/null 2>&1 9>&- &
@@ -69,7 +78,7 @@ show() {
   exec 9>"$own/focus.lock"
   flock 9
   [[ -f $state ]] || return 0
-  read -r phase end length <"$state"
+  known || return 0
   now="$(date +%s)"
   if ((now >= end)); then
     if [[ $phase == focus ]]; then
@@ -101,10 +110,10 @@ show() {
 }
 
 resume() {
-  local phase end
+  local phase end length
   [[ -f $state ]] || return 0
+  known || return 0
   ! timeout 5 systemctl --user --quiet is-active solanum-focus.service || return 0
-  read -r phase end _ <"$state"
   if (($(date +%s) > end + 60)); then
     stop
     return 0
@@ -121,9 +130,9 @@ run() {
 }
 
 pick() {
-  local phase length again picked
+  local phase end length again picked
   [[ -f $state ]] || exit 0
-  read -r phase _ length <"$state"
+  known || exit 0
   again="Start over"
   [[ $phase == focus ]] || again="Focus again for $length minutes"
   picked="$(printf '%s\nStop\n' "$again" | /usr/lib/solanum/pick focus --lines 2)" || exit 0
