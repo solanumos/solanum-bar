@@ -17,7 +17,11 @@
     "format": "{}"
   },
   "sway/window": {
-    "format": "{title}",
+    "format": "{app_id}: {title}",
+    "rewrite": {
+      "^kitty: ((?:~|/|…).*)$": "Terminal $1",
+      "^(?!kitty: (?:~|/|…))[^:]*: (.*)$": "$1"
+    },
     "max-length": 60,
     "tooltip": false
   },
