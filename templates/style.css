@@ -9,6 +9,10 @@
   background-image: none;
 }
 
+window#waybar.large * {
+  font-size: {{ display-size-large_pt }}pt;
+}
+
 window#waybar {
   background-color: {{ raise }};
   color: {{ fg }};
