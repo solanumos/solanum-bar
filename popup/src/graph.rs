@@ -7,6 +7,7 @@ use solanum_common::bus::upower::Sample;
 use solanum_common::look::Row;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::gtk::{self, cairo, glib};
+use solanum_common::words::t;
 
 const UNIT: i32 = 4;
 const ROWS: i32 = 16;
@@ -53,6 +54,7 @@ pub struct Graph {
     root: gtk::Box,
     areas: [gtk::DrawingArea; 3],
     times: gtk::Fixed,
+    about: gtk::Label,
     shown: Rc<RefCell<Shown>>,
 }
 
@@ -192,6 +194,9 @@ impl Graph {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
         root.append(&layers);
         root.append(&times);
+        let about = gtk::Label::builder().xalign(0.0).build();
+        about.add_css_class("time");
+        root.append(&about);
         root.set_visible(false);
         if let Some(column) = row.child().and_downcast::<gtk::Box>() {
             column.append(&root);
@@ -200,6 +205,7 @@ impl Graph {
             root,
             areas,
             times,
+            about,
             shown,
         }
     }
@@ -224,6 +230,10 @@ impl Graph {
         while let Some(old) = self.times.first_child() {
             self.times.remove(&old);
         }
+        self.about.set_label(&match span > DAY.as_secs() {
+            true => t("Charge in the last 7 days", &[]),
+            false => t("Charge in the last 24 hours", &[]),
+        });
         let wide = f64::from(COLUMNS * UNIT);
         for (at, words) in marks(now, span) {
             let label = gtk::Label::new(Some(&words));
