@@ -136,6 +136,7 @@ fn ago(at: SystemTime) -> String {
         0 => t("just now", &[]),
         1..60 => t("%d min ago", &[&minutes]),
         60..1440 => t("%d h ago", &[&(minutes / 60)]),
+        1440..2880 => t("1 day ago", &[]),
         _ => t("%d days ago", &[&(minutes / 1440)]),
     }
 }
