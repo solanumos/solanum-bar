@@ -137,7 +137,7 @@ pub fn build(shell: &Rc<Shell>) {
         true => {
             page.heading("");
             let row = Row::button(&t("Settings", &[]), "");
-            row.beside("Open-Meteo");
+            row.beside(&t("From Open-Meteo", &[]));
             row
         }
         false => Row::button(&t("Turn it on in Settings", &[]), ""),
