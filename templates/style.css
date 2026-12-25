@@ -168,6 +168,11 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
+#mode,
+#privacy {
+  margin-left: 4px;
+}
+
 window#waybar.left .modules-left > widget > *,
 window#waybar.left .modules-center > widget > *,
 window#waybar.left .modules-right > widget > *,
@@ -177,6 +182,11 @@ window#waybar.left #load > widget > * {
 
 window#waybar.left #load {
   padding: 0;
+}
+
+window#waybar.left #mode,
+window#waybar.left #privacy {
+  margin: 4px 0 0;
 }
 
 window#waybar.left #workspaces button {
