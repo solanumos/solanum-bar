@@ -1,3 +1,4 @@
+use std::net::Ipv4Addr;
 use std::rc::Rc;
 
 use serde_json::Value;
@@ -123,6 +124,20 @@ fn place(page: &Page, id: &str, about: &Value) {
     }
 }
 
+fn elsewhere(place: &str, router: &str) -> bool {
+    let Some((address, prefix)) = place.split_once('/') else {
+        return false;
+    };
+    let (Ok(address), Ok(router)) = (address.parse::<Ipv4Addr>(), router.parse::<Ipv4Addr>())
+    else {
+        return false;
+    };
+    let Ok(prefix @ 1..=32) = prefix.parse::<u32>() else {
+        return false;
+    };
+    (u32::from(address) ^ u32::from(router)) >> (32 - prefix) != 0
+}
+
 fn move_to(id: &str, row: &Row, address: Row, router: Row) {
     let [place, way] = [&address, &router].map(|row| row.value().trim().to_string());
     if place.is_empty() && !way.is_empty() && *row == router {
@@ -132,6 +147,12 @@ fn move_to(id: &str, row: &Row, address: Row, router: Row) {
     }
     if place.is_empty() {
         router.set("");
+    }
+    if *row == address && elsewhere(&place, &way) {
+        say(&address, None, &t(ADDRESS, &[]));
+        let both = t("Give the router of this network too", &[]);
+        say(&router, Some(Status::Fail), &both);
+        return;
     }
     let args = match (place.as_str(), way.as_str()) {
         ("", _) => words(&["set", id, "address", "auto"]),
