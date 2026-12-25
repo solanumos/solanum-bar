@@ -2,6 +2,7 @@
 set -euo pipefail
 
 state="$HOME/.local/state/solanum/focus"
+own="${XDG_RUNTIME_DIR:-/run/user/$UID}/solanum/bar"
 chime=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga
 
 usage() {
@@ -45,9 +46,9 @@ tell() {
 }
 
 save() {
-  mkdir -p "${state%/*}"
-  printf '%s %s %s\n' "$1" "$(($(date +%s) + $2 * 60))" "$3" >"$state.new"
-  mv "$state.new" "$state"
+  mkdir -p "${state%/*}" &&
+    printf '%s %s %s\n' "$1" "$(($(date +%s) + $2 * 60))" "$3" >"$state.new" &&
+    mv "$state.new" "$state"
 }
 
 begin() {
@@ -64,7 +65,8 @@ stop() {
 show() {
   local phase end length now left rest mark="" tooltip="A break"
   [[ -f $state ]] || return 0
-  exec 9>"$state.lock"
+  mkdir -p "$own"
+  exec 9>"$own/focus.lock"
   flock 9
   [[ -f $state ]] || return 0
   read -r phase end length <"$state"
@@ -73,8 +75,13 @@ show() {
     if [[ $phase == focus ]]; then
       hold disable
       rest="$(rest)"
+      if ! save break "$rest" "$length"; then
+        [[ "$(cat "$own/focus.done" 2>/dev/null)" != "$end" ]] || return 0
+        echo "$end" >"$own/focus.done"
+        tell "Focus done" "There is no room to count the break down."
+        return 0
+      fi
       tell "Focus done" "Take a $rest-minute break."
-      save break "$rest" "$length"
       phase=break
       end=$((now + rest * 60))
     else
