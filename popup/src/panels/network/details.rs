@@ -12,13 +12,14 @@ use crate::feed::later;
 use crate::find::say;
 use crate::items::Act;
 use crate::shell::{Shell, there};
-use crate::tool::{json, json_within, keep, words};
+use crate::tool::{json, json_within, keep, run, words};
 
 const TRUST: &str = "solanum-trust";
 const CHECKING: u64 = 30;
 const METERED: &str = "On a metered network the automatic updates wait";
 const PRIVATE: &str = "Fixed and changing hide the Wi-Fi card's own address from the network";
-const ADDRESS: &str = "Such as 192.168.1.50/24 192.168.1.1, or nothing for the network's own";
+const ADDRESS: &str = "Such as 192.168.1.50/24. Empty takes the network's own";
+const ROUTER: &str = "Such as 192.168.1.1";
 const NAMES: &str = "Such as 9.9.9.9, 1.1.1.1, or nothing for the network's own";
 const DOMAINS: &str = "Short names are looked up inside these";
 const PRIORITY: &str = "With several in range, the highest is joined";
@@ -105,6 +106,50 @@ fn setting(page: &Page, id: &str, key: &'static str, row: Row, help: &'static st
     page.add(&row);
 }
 
+fn place(page: &Page, id: &str, about: &Value) {
+    let address = Row::text(&t("Address", &[]), &text(&about["address"])).help(&t(ADDRESS, &[]));
+    let router = Row::text(&t("Router", &[]), &text(&about["router"])).help(&t(ROUTER, &[]));
+    for row in [&address, &router] {
+        page.add(row);
+        let [own, first, second] = [row, &address, &router].map(|row| row.downgrade());
+        let id = id.to_string();
+        row.clone().on_change(move |_| {
+            let rows = (own.upgrade(), first.upgrade(), second.upgrade());
+            if let (Some(own), Some(address), Some(router)) = rows {
+                move_to(&id, &own, address, router);
+            }
+        });
+    }
+}
+
+fn move_to(id: &str, row: &Row, address: Row, router: Row) {
+    let [place, way] = [&address, &router].map(|row| row.value().trim().to_string());
+    if place.is_empty() && !way.is_empty() && *row == router {
+        let first = t("Give the address first", &[]);
+        say(row, Some(Status::Fail), &first);
+        return;
+    }
+    if place.is_empty() {
+        router.set("");
+    }
+    let args = match (place.as_str(), way.as_str()) {
+        ("", _) => words(&["set", id, "address", "auto"]),
+        (place, "") => words(&["set", id, "address", place]),
+        (place, way) => words(&["set", id, "address", place, way]),
+    };
+    let row = row.clone();
+    later(
+        move || run(WIFI, &args, None),
+        move |done| match done {
+            Ok(()) => {
+                say(&address, None, &t(ADDRESS, &[]));
+                say(&router, None, &t(ROUTER, &[]));
+            }
+            Err(why) => say(&row, Some(Status::Fail), &why),
+        },
+    );
+}
+
 fn show(panel: &Rc<Panel>, page: &Page, about: &Value) {
     let id = text(&about["id"]);
     let wifi = about["kind"] == "wifi";
@@ -138,9 +183,7 @@ fn show(panel: &Rc<Panel>, page: &Page, about: &Value) {
         let row = Row::text(&t("Priority", &[]), &number);
         setting(page, &id, "priority", row, PRIORITY, "0");
     }
-    let address = [text(&about["address"]), text(&about["router"])].join(" ");
-    let row = Row::text(&t("Address", &[]), address.trim());
-    setting(page, &id, "address", row, ADDRESS, "auto");
+    place(page, &id, about);
     let row = Row::text(&t("DNS servers", &[]), &texts(&about["dns"]));
     setting(page, &id, "dns", row, NAMES, "auto");
     let row = Row::text(&t("Search domains", &[]), &texts(&about["search"]));
@@ -232,7 +275,7 @@ fn forget(panel: &Rc<Panel>, page: &Page, id: &str, name: &str) {
             }
             let args = words(&["forget", &id]);
             later(
-                move || crate::tool::run(WIFI, &args, None),
+                move || run(WIFI, &args, None),
                 move |done| match done {
                     Ok(()) => {
                         shell.back();
