@@ -15,7 +15,7 @@ follow() {
 }
 
 fall_back() {
-  local why files=() each
+  local why files=() each status=0
   why="$(timeout 5 waybar -c "$config" -s "$style" 2>&1 | sed -n 's/^.*\[error\] //p' | tail -n 1)" || true
   if theirs "$config"; then
     files+=("~${config#"$HOME"}")
@@ -27,7 +27,17 @@ fall_back() {
       [[ ! -f $each/style.css ]] || style="$each/style.css"
     done
   fi
-  notify-send -a Bar -- "The bar couldn't use your own files" "$(printf '%s\n' "${files[@]}" ${why:+"$why"} "It runs with Solanum's until that's mended.")" || true
+  waybar -c "$config" -s "$style" &
+  bar=$!
+  sleep 3
+  if ! kill -0 "$bar" 2>/dev/null; then
+    wait "$bar" || status=$?
+    exit "$status"
+  fi
+  notify-send -a Bar -- "The bar couldn't use your own files" "$(printf '%s\n' "${files[@]}" ${why:+"$why"} "It runs with Solanum's for now. Mend the file, then log in again.")" || true
+  follow "$bar"
+  wait "$bar" || status=$?
+  exit "$status"
 }
 
 /usr/lib/solanum/bar/focus resume || true
