@@ -8,6 +8,18 @@ use crate::find::{classed, labels, typed, usual};
 
 const LINES: i32 = 2;
 
+pub fn below(row: &Row, gap: i32) {
+    let column = row.child().and_downcast::<gtk::Box>();
+    let Some((column, help)) = column.zip(classed::<gtk::Label>(row, "help")) else {
+        return;
+    };
+    if let Some(text) = help.parent().and_downcast::<gtk::Box>() {
+        text.remove(&help);
+    }
+    column.set_spacing(gap);
+    column.append(&help);
+}
+
 pub fn dress(row: &Row) {
     row.add_css_class("head");
     labels(row, &|label| {
@@ -19,15 +31,7 @@ pub fn dress(row: &Row) {
             label.add_css_class("title");
         }
     });
-    let column = row.child().and_downcast::<gtk::Box>();
-    let Some((column, help)) = column.zip(classed::<gtk::Label>(row, "help")) else {
-        return;
-    };
-    if let Some(text) = help.parent().and_downcast::<gtk::Box>() {
-        text.remove(&help);
-    }
-    column.set_spacing(0);
-    column.append(&help);
+    below(row, 0);
 }
 
 pub fn put(frame: &Frame, row: &Row) {

@@ -212,7 +212,7 @@ pub fn build(shell: &Rc<Shell>) {
         later(move || command(&["rule", QUIET, word]), |_| {});
     });
     page.add(&disturb);
-    let items = Items::new(&frame, &page, &disturb, |id, _| dismiss(id));
+    let items = Items::new(&frame, &page, &disturb, |id, _| dismiss(id)).wide();
     let clear = Row::button(&t("Clear them all", &[]), "");
     let clear = clear.on_change(|_| {
         later(

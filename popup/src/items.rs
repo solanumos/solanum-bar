@@ -10,7 +10,9 @@ use solanum_common::status::Status;
 use solanum_common::words::t;
 
 use crate::find::{classed, say, typed};
+use crate::top;
 
+const LETTER: i32 = 4;
 const SOONER: f64 = 0.75;
 const AIMING: Duration = Duration::from_millis(600);
 
@@ -49,6 +51,7 @@ pub struct Items {
     press: Press,
     moved: Moved,
     shown: Cell<bool>,
+    wide: Cell<bool>,
 }
 
 fn just_marked(row: &Row) -> Rc<Cell<bool>> {
@@ -178,11 +181,17 @@ impl Items {
             press: Rc::new(press),
             moved: Moved::default(),
             shown: Cell::new(false),
+            wide: Cell::new(false),
         })
     }
 
     pub fn steady(self: Rc<Self>) -> Rc<Items> {
         hold(&self.above, &self.moved);
+        self
+    }
+
+    pub fn wide(self: Rc<Self>) -> Rc<Items> {
+        self.wide.set(true);
         self
     }
 
@@ -202,6 +211,10 @@ impl Items {
         }
         if !item.figure.is_empty() {
             over(&row);
+        }
+        if self.wide.get() {
+            row.add_css_class("letter");
+            top::below(&row, LETTER);
         }
         let item = item.clone();
         self.draw(&item, &row);
