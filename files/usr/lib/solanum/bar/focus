@@ -6,7 +6,7 @@ own="${XDG_RUNTIME_DIR:-/run/user/$UID}/solanum/bar"
 chime=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga
 
 usage() {
-  echo "usage: focus [MINUTES|stop|pick|run]" >&2
+  echo "usage: focus [MINUTES|stop|pick|run|resume]" >&2
   exit 1
 }
 
@@ -78,7 +78,7 @@ show() {
       if ! save break "$rest" "$length"; then
         [[ "$(cat "$own/focus.done" 2>/dev/null)" != "$end" ]] || return 0
         echo "$end" >"$own/focus.done"
-        tell "Focus done" "There is no room to count the break down."
+        tell "Focus done" "The break isn't counted down: nothing can be saved on the disk."
         return 0
       fi
       tell "Focus done" "Take a $rest-minute break."
@@ -98,6 +98,19 @@ show() {
   fi
   jq -cn --arg text "$mark$(printf '%s %d:%02d' "${phase^^}" $((left / 60)) $((left % 60)))" \
     --arg class "$phase" --arg tooltip "$tooltip" '{$text, alt: ($text | gsub(" "; "\n")), $class, $tooltip}'
+}
+
+resume() {
+  local phase end
+  [[ -f $state ]] || return 0
+  ! timeout 5 systemctl --user --quiet is-active solanum-focus.service || return 0
+  read -r phase end _ <"$state"
+  if (($(date +%s) > end + 60)); then
+    stop
+    return 0
+  fi
+  [[ $phase != focus ]] || hold enable
+  systemctl --user start solanum-focus.service || true
 }
 
 run() {
@@ -125,6 +138,7 @@ case "${1:-}" in
   pick) pick ;;
   stop) stop ;;
   run) run ;;
+  resume) resume ;;
   *)
     [[ $1 =~ ^[1-9][0-9]{0,2}$ ]] || usage
     begin "$1"
