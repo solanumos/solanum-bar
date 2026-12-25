@@ -261,6 +261,18 @@ impl Items {
         entries.first().map(|entry| entry.row.clone())
     }
 
+    pub fn row(&self, id: &str) -> Option<Row> {
+        let entries = self.entries.borrow();
+        let entry = entries.iter().find(|entry| entry.item.id == id);
+        entry.map(|entry| entry.row.clone())
+    }
+
+    pub fn chosen(&self) -> Option<String> {
+        let entries = self.entries.borrow();
+        let entry = entries.iter().find(|entry| entry.row.is_focus());
+        entry.map(|entry| entry.item.id.clone())
+    }
+
     fn forgive(&self, all: &[Entry], items: &[Item]) {
         let mut notes = self.notes.borrow_mut();
         for Entry { item: old, .. } in all.iter().filter(|entry| !entry.item.on) {
