@@ -153,8 +153,8 @@ fn health(battery: &Battery) -> Option<String> {
     let health = format!("{}%", health.round());
     let cycles = battery.cycles.filter(|cycles| *cycles > 0);
     Some(match cycles {
-        Some(cycles) => t("%d full charges, %s", &[&cycles, &health]),
-        None => health,
+        Some(cycles) => t("%s of new, %d full charges", &[&health, &cycles]),
+        None => t("%s of new", &[&health]),
     })
 }
 
