@@ -2,6 +2,6 @@
   "include": ["~/.config/solanum/bar/options/*.jsonc", "/usr/share/solanum/bar/modules.jsonc"],
   "width": 0,
   "modules-left": ["custom/search", "sway/workspaces", "sway/mode", "sway/scratchpad", "sway/window"],
-  "modules-center": ["mpris", "clock", "custom/focus"],
-  "modules-right": ["custom/recording", "privacy", "custom/awake", "group/load", "custom/vpn", "bluetooth", "custom/phone", "custom/notifications", "custom/weather", "sway/language", "custom/accessibility", "tray", "network", "pulseaudio", "battery", "custom/power"]
+  "modules-center": ["clock"],
+  "modules-right": ["mpris", "custom/focus", "custom/recording", "privacy", "custom/awake", "group/load", "custom/vpn", "bluetooth", "custom/phone", "custom/notifications", "custom/weather", "sway/language", "custom/accessibility", "tray", "network", "pulseaudio", "battery", "custom/power"]
 }
