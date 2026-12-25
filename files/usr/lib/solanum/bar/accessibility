@@ -1,45 +1,74 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-larger() {
-  local factor
-  factor="$(gsettings get org.gnome.desktop.interface text-scaling-factor 2>/dev/null)" || return 1
-  [[ $factor != 1.0 ]]
+setting="org.gnome.desktop.interface text-scaling-factor"
+sizes=("1.0 Normal" "1.25 Large" "1.5 Larger" "2.0 Largest")
+
+running() {
+  pgrep -xu "$(id -u)" "$1" >/dev/null
 }
 
-reader() {
-  pgrep -xu "$(id -u)" orca >/dev/null
+size() {
+  local factor each
+  factor="$(gsettings get $setting 2>/dev/null)" || return 0
+  for each in "${sizes[@]}"; do
+    [[ ${each% *} != "$factor" ]] || factor="${each#* }"
+  done
+  printf '%s\n' "$factor"
 }
 
-sized() {
-  local notices=/usr/share/solanum/reload.d/notifications
-  [[ ! -x $notices ]] || "$notices" >/dev/null 2>&1 || true
+told() {
+  local own="${XDG_RUNTIME_DIR:-/run/user/$UID}/solanum/bar"
+  mkdir -p "$own"
+  : >"$own/access.new"
+  mv "$own/access.new" "$own/access"
 }
 
 show() {
-  local on=()
-  ! larger || on+=("larger text")
-  ! reader || on+=("the screen reader")
+  local on=() text
+  text="$(size)"
+  [[ -z $text || $text == Normal ]] || on+=("larger text")
+  ! running orca || on+=("the screen reader")
+  ! running wvkbd-mobintl || on+=("the on-screen keyboard")
   if ((${#on[@]})); then
     jq -cn --arg tooltip "On: $(printf '%s, ' "${on[@]}" | sed 's/, $//')" '{text: "■ ACCESS", class: "on", $tooltip}'
   else
-    jq -cn '{text: "□ ACCESS", class: "off", tooltip: "Larger text and the screen reader"}'
+    jq -cn '{text: "□ ACCESS", class: "off", tooltip: "Larger text, the screen reader and the on-screen keyboard"}'
   fi
 }
 
+resize() {
+  local each picked notices=/usr/share/solanum/reload.d/notifications
+  picked="$(printf '%s\n' "${sizes[@]#* }" | /usr/lib/solanum/pick "Text size")" || exit 0
+  for each in "${sizes[@]}"; do
+    [[ ${each#* } != "$picked" ]] || gsettings set $setting "${each% *}"
+  done
+  [[ ! -x $notices ]] || "$notices" >/dev/null 2>&1 || true
+}
+
 pick() {
-  local rows picked
-  if larger; then rows="Normal text"; else rows="Larger text"; fi
-  if command -v orca >/dev/null; then
-    if reader; then rows+=$'\nStop the screen reader'; else rows+=$'\nStart the screen reader'; fi
+  local rows=() text picked
+  if running wvkbd-mobintl; then
+    rows+=("Hide the on-screen keyboard")
+  elif command -v wvkbd-mobintl >/dev/null; then
+    rows+=("On-screen keyboard")
   fi
-  picked="$(/usr/lib/solanum/pick accessibility <<<"$rows")" || exit 0
+  text="$(size)"
+  [[ -z $text ]] || rows+=("Text size: $text")
+  if running orca; then
+    rows+=("Stop the screen reader")
+  elif command -v orca >/dev/null; then
+    rows+=("Start the screen reader")
+  fi
+  ! command -v solanum-settings >/dev/null || rows+=("All of them in Settings")
+  picked="$(printf '%s\n' "${rows[@]}" | /usr/lib/solanum/pick accessibility)" || exit 0
   case "$picked" in
-    "Larger text") gsettings set org.gnome.desktop.interface text-scaling-factor 1.25 && sized ;;
-    "Normal text") gsettings reset org.gnome.desktop.interface text-scaling-factor && sized ;;
-    "Start the screen reader") setsid -f orca >/dev/null 2>&1 ;;
-    "Stop the screen reader") pkill -xu "$(id -u)" orca ;;
+    *"n-screen keyboard") /usr/lib/solanum/access keyboard ;;
+    "Text size: "*) resize ;;
+    *"the screen reader") /usr/lib/solanum/access reader ;;
+    "All of them in Settings") exec solanum-settings open accessibility ;;
   esac
+  told
 }
 
 case "${1:-}" in
