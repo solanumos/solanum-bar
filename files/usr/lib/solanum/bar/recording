@@ -6,4 +6,4 @@ pgrep -xu "$UID" wf-recorder >/dev/null || exit 0
 file="$(cat "$state" 2>/dev/null)" || file=""
 tooltip="Recording the screen. Super+Print stops it."
 [[ -z $file ]] || tooltip="Recording to ${file/#$HOME/\~}. Super+Print stops it."
-jq -cn --arg tooltip "$tooltip" '{text: "REC", class: "recording", $tooltip}'
+jq -cn --arg tooltip "$tooltip" '{text: "STOP REC", alt: "STOP\nREC", class: "recording", $tooltip}'

@@ -9,6 +9,10 @@
     "format": "PLAYS",
     "format-paused": "PAUSED"
   },
+  "custom/recording": {
+    "format": "{alt}",
+    "justify": "center"
+  },
   "custom/focus": {
     "format": "{alt}",
     "justify": "center"
