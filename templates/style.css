@@ -189,8 +189,13 @@ window#waybar.left #privacy {
   margin: 4px 0 0;
 }
 
+window#waybar.left #workspaces {
+  padding: 0;
+}
+
 window#waybar.left #workspaces button {
-  padding: 4px;
+  min-height: 16px;
+  padding: 8px 4px;
 }
 
 #taskbar button {
