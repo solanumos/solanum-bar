@@ -190,7 +190,10 @@ fn add(shell: &Rc<Shell>) {
         later(
             move || run(VPN, &args, Some(String::new())),
             move |done| {
-                let added = t("Added. To connect it, open the menu, then Panels, then VPN", &[]);
+                let added = t(
+                    "Added. To connect it, open the menu, then Panels, then VPN",
+                    &[],
+                );
                 files::tell(shell, &t("VPN", &[]), done.map(|()| added));
             },
         );

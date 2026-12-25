@@ -182,7 +182,11 @@ impl Panel {
         }
         if !self.look.has_css_class("critical") {
             let words = if looking { LOOKING } else { LOOK };
-            say(&self.look, looking.then_some(Status::Running), &t(words, &[]));
+            say(
+                &self.look,
+                looking.then_some(Status::Running),
+                &t(words, &[]),
+            );
         }
         let (own, others): (Vec<&Device>, Vec<&Device>) =
             news.devices.iter().partition(|one| one.paired);

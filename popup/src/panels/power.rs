@@ -8,10 +8,10 @@ use solanum_common::bus::upower::{Battery, Charge, History, Sample, Upower};
 use solanum_common::config::Conf;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{self, Frame, Page, Row, gtk};
-use solanum_common::{lock, paths};
 use solanum_common::run::Limit;
 use solanum_common::status::Status;
 use solanum_common::words::t;
+use solanum_common::{lock, paths};
 
 use crate::feed::{follow, later};
 use crate::find::{say, typed, usual};

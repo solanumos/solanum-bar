@@ -79,7 +79,9 @@ impl Source {
         }
         self.asked = Some(Instant::now());
         let found = found(device);
-        self.file = found.as_ref().map(|(light, file)| (file.clone(), light.most));
+        self.file = found
+            .as_ref()
+            .map(|(light, file)| (file.clone(), light.most));
         found.map(|(light, _)| light)
     }
 }
