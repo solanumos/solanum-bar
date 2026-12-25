@@ -14,7 +14,7 @@ use solanum_common::{fs, log, paths};
 
 use crate::feed::{follow, later};
 use crate::items::{Item, Items};
-use crate::shell::Shell;
+use crate::shell::{SETTINGS, Shell};
 use crate::top;
 
 const DUNSTCTL: &str = "dunstctl";
@@ -230,6 +230,7 @@ pub fn build(shell: &Rc<Shell>) {
     page.heading("");
     page.add(&clear);
     page.add(&last);
+    shell.more(&page, "notifications", SETTINGS);
     let seen = Rc::new(Cell::new(None));
     let read_until = seen.clone();
     shell.at_the_end(move || {

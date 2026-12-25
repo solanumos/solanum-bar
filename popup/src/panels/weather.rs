@@ -135,7 +135,8 @@ pub fn build(shell: &Rc<Shell>) {
     let weak = shell.weak();
     let more = match on() {
         true => {
-            let row = Row::button(&t("Place and units", &[]), "");
+            page.heading("");
+            let row = Row::button(&t("Settings", &[]), "");
             row.beside("Open-Meteo");
             row
         }
