@@ -16,11 +16,12 @@ use solanum_common::words::t;
 use crate::feed::{follow, later};
 use crate::find::say;
 use crate::items::{Act, Item, Items};
-use crate::shell::{Shell, there};
+use crate::shell::{SETTINGS, Shell, there};
 use crate::top;
 
 pub const WIFI: &str = "solanum-wifi";
 const EVERY: Duration = Duration::from_secs(5);
+const LOOKING: Duration = Duration::from_secs(15);
 const SCAN: Duration = Duration::from_secs(10);
 const SERVICE: &str = "org.freedesktop.NetworkManager";
 const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
@@ -44,6 +45,8 @@ pub struct Panel {
     toggle: Row,
     air: Rc<Items>,
     hidden: Row,
+    missing: Row,
+    since: Cell<Option<Instant>>,
     cables: Rc<Items>,
     news: RefCell<News>,
     order: RefCell<Vec<String>>,
@@ -121,6 +124,10 @@ impl News {
         self.saved.iter().find(ours)
     }
 
+    fn lost(&self) -> bool {
+        self.there && self.wifi.is_none() && !self.cables.iter().any(|one| one.connected)
+    }
+
     fn network(&self, ssid: &str) -> Option<&Network> {
         self.networks.iter().find(|one| one.ssid == ssid)
     }
@@ -191,21 +198,36 @@ impl Panel {
     fn words(&self, news: &News) -> String {
         let words = match news {
             News { there: false, .. } => "NetworkManager isn't running",
-            News {
-                wifi: None, cables, ..
-            } if cables.is_empty() => "There's no Wi-Fi adapter",
+            _ if news.lost() => "This computer's Wi-Fi wasn't found",
             News {
                 on: true,
                 wifi: Some(_),
                 networks,
                 ..
-            } if networks.is_empty() => "Looking for networks",
+            } if networks.is_empty() => match self.looks() {
+                true => "Looking for networks",
+                false => "No networks in range",
+            },
             _ => return String::new(),
         };
         t(words, &[])
     }
 
+    fn looks(&self) -> bool {
+        let since = self.since.get();
+        since.is_none_or(|since| since.elapsed() < LOOKING)
+    }
+
     fn show(&self, news: News) {
+        let looking = news.on && news.wifi.is_some() && news.networks.is_empty();
+        let since = self.since.get().unwrap_or_else(Instant::now);
+        self.since.set(looking.then_some(since));
+        if !self.toggle.has_css_class("critical") {
+            let busy = looking && self.looks();
+            self.toggle.status(busy.then_some(Status::Running));
+        }
+        let lost = news.lost() && there(SETTINGS);
+        self.missing.set_visible(lost);
         top::tell(&self.toggle, &self.words(&news));
         self.toggle.set(if news.on { "yes" } else { "no" });
         top::works(&self.toggle, news.wifi.is_some());
@@ -230,7 +252,6 @@ impl Panel {
             }
         }
         self.air.show(&items);
-        let looking = news.on && news.wifi.is_some() && items.is_empty();
         let cables = news.cables.iter().enumerate();
         let cables: Vec<Item> = cables.map(|(at, one)| news.cable(at, one)).collect();
         self.cables.show(&cables);
@@ -238,7 +259,8 @@ impl Panel {
         self.news.replace(news);
         let (new, waited) = (!self.asked.replace(true), self.waiting.replace(looking));
         if new || (waited && !looking && self.toggle.has_focus()) {
-            let first = self.air.first();
+            let missing = Some(self.missing.clone()).filter(|_| lost);
+            let first = self.air.first().or(missing);
             first.unwrap_or_else(|| self.toggle.clone()).grab_focus();
         }
     }
@@ -352,6 +374,9 @@ pub fn build(shell: &Rc<Shell>) {
     });
     let hidden = Row::button(&t("Join a hidden network", &[]), "");
     page.add(&hidden);
+    let missing = Row::button(&t("See what's missing", &[]), "");
+    missing.set_visible(false);
+    page.add(&missing);
     let wired = Shell::section(&page, &t("Wired", &[]));
     let settings = shell.more(&page, "network", "nm-connection-editor");
     let check = Row::button(&t("Check the connection", &[]), "");
@@ -375,6 +400,8 @@ pub fn build(shell: &Rc<Shell>) {
             .steady(),
             toggle,
             hidden: hidden.clone(),
+            missing: missing.clone(),
+            since: Cell::new(None),
             news: RefCell::default(),
             order: RefCell::default(),
             asked: Cell::new(false),
@@ -386,6 +413,12 @@ pub fn build(shell: &Rc<Shell>) {
     hidden.on_change(move |_| {
         if let Some(panel) = weak.upgrade() {
             join::hidden(&panel);
+        }
+    });
+    let weak = shell.weak();
+    missing.on_change(move |_| {
+        if let Some(shell) = weak.upgrade() {
+            shell.leave(SETTINGS, &["open", "hardware"]);
         }
     });
     let weak = shell.weak();
