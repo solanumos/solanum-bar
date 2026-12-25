@@ -124,6 +124,12 @@ impl News {
         self.saved.iter().find(ours)
     }
 
+    fn profile(&self, port: &str) -> Option<String> {
+        let device = self.cables.iter().find(|one| one.name == port)?;
+        let ours = |one: &&Saved| one.kind == CABLE && one.id == device.connection;
+        self.saved.iter().find(ours).map(|one| one.uuid.clone())
+    }
+
     fn lost(&self) -> bool {
         self.there && self.wifi.is_none() && !self.cables.iter().any(|one| one.connected)
     }
@@ -188,7 +194,7 @@ impl News {
                 true => t("Disconnect", &[]),
                 false => t("Connect", &[]),
             },
-            more: !empty && there(WIFI),
+            more: !empty && there(WIFI) && (self.cables.len() == 1 || !one.connection.is_empty()),
             on: one.connected,
         }
     }

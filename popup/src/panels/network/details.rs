@@ -66,8 +66,9 @@ pub fn open(panel: &Rc<Panel>, ssid: &str) {
 }
 
 pub fn cable(panel: &Rc<Panel>, port: &str) {
+    let id = panel.news.borrow().profile(port);
     let (_, page) = panel.shell.view("details", &t("The cable", &[]));
-    read(panel, &page, "cable", Some(port));
+    read(panel, &page, id.as_deref().unwrap_or("cable"), Some(port));
 }
 
 fn read(panel: &Rc<Panel>, page: &Page, id: &str, port: Option<&str>) {
