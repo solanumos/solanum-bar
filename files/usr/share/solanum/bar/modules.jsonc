@@ -257,6 +257,7 @@
     "exec-if": "false",
     "return-type": "json",
     "interval": "once",
+    "signal": 18,
     "on-click": "/usr/lib/solanum/bar/accessibility pick"
   },
   "wlr/taskbar": {
