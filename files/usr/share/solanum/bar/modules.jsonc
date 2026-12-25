@@ -96,7 +96,6 @@
     "format-linked": "WIRED",
     "format-disconnected": "OFFLINE",
     "format-disabled": "NET OFF",
-    "min-length": 5,
     "max-length": 16,
     "tooltip-format-wifi": "{essid}, {signalStrength}%, {ipaddr}",
     "tooltip-format-ethernet": "{ifname}, {ipaddr}",
