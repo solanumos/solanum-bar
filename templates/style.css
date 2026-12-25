@@ -60,6 +60,7 @@ tooltip label {
 }
 
 #workspaces button:hover {
+  color: {{ fg }};
   background-color: {{ dim }};
 }
 
@@ -76,6 +77,17 @@ tooltip label {
 #mode {
   color: {{ bg }};
   background-color: {{ fg }};
+}
+
+#mpris.paused,
+#network.disconnected,
+#network.disabled,
+#bluetooth.off,
+#bluetooth.disabled,
+#pulseaudio.muted,
+#idle_inhibitor.deactivated,
+#custom-accessibility.off {
+  color: {{ fg-2 }};
 }
 
 #clock:hover,
@@ -102,11 +114,8 @@ tooltip label {
 #custom-vpn:hover,
 #custom-phone:hover,
 #custom-accessibility:hover {
+  color: {{ fg }};
   background-color: {{ dim }};
-}
-
-#mpris.paused {
-  color: {{ fg-2 }};
 }
 
 #tray > .needs-attention {
@@ -137,16 +146,6 @@ menuitem:disabled {
 #temperature.critical {
   color: {{ bg }};
   background-color: {{ fg }};
-}
-
-#network.disconnected,
-#network.disabled,
-#bluetooth.off,
-#bluetooth.disabled,
-#pulseaudio.muted,
-#idle_inhibitor.deactivated,
-#custom-accessibility.off {
-  color: {{ fg-2 }};
 }
 
 #battery.critical:not(.charging):not(.plugged) {
@@ -191,6 +190,7 @@ window#waybar.left #workspaces button {
 }
 
 #taskbar button:hover {
+  color: {{ fg }};
   background-color: {{ dim }};
 }
 
