@@ -204,7 +204,9 @@ impl Panel {
     fn words(&self, news: &News) -> String {
         let words = match news {
             News { there: false, .. } => "NetworkManager isn't running",
-            _ if news.lost() => "This computer's Wi-Fi wasn't found",
+            _ if news.lost() => {
+                "This computer's Wi-Fi wasn't found. A cable works, and so does a phone that shares its internet by USB"
+            }
             News {
                 on: true,
                 wifi: Some(_),
