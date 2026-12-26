@@ -16,12 +16,16 @@ use solanum_common::words::t;
 use crate::feed::{follow, later};
 use crate::find::say;
 use crate::items::{Act, Item, Items};
-use crate::shell::{Shell, there};
+use crate::shell::{SETTINGS, Shell, there};
 use crate::top;
 
 pub const WIFI: &str = "solanum-wifi";
 const EVERY: Duration = Duration::from_secs(5);
+const LOOKING: Duration = Duration::from_secs(15);
 const SCAN: Duration = Duration::from_secs(10);
+const SERVICE: &str = "org.freedesktop.NetworkManager";
+const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
+const UNPLUGGED: u32 = 20;
 const WIRELESS: &str = "802-11-wireless";
 const CABLE: &str = "802-3-ethernet";
 
@@ -31,6 +35,7 @@ struct News {
     on: bool,
     wifi: Option<Device>,
     cables: Vec<Device>,
+    empty: Vec<String>,
     networks: Vec<Network>,
     saved: Vec<Saved>,
 }
@@ -40,6 +45,8 @@ pub struct Panel {
     toggle: Row,
     air: Rc<Items>,
     hidden: Row,
+    missing: Row,
+    since: Cell<Option<Instant>>,
     cables: Rc<Items>,
     news: RefCell<News>,
     order: RefCell<Vec<String>>,
@@ -85,13 +92,29 @@ fn read(bus: Option<&Bus>, scanned: &mut Option<Instant>) -> News {
         nm.networks(wifi).unwrap_or_default()
     });
     let wired = |one: &Device| one.kind == Kind::Wired;
+    let cables: Vec<Device> = devices.into_iter().filter(wired).collect();
+    let unplugged = |one: &&Device| {
+        let state = bus.and_then(|bus| bus.property(SERVICE, &one.path, DEVICE, "State").ok());
+        state == Some(UNPLUGGED)
+    };
+    let empty = cables.iter().filter(unplugged);
     News {
         there: true,
         on,
         wifi,
-        cables: devices.into_iter().filter(wired).collect(),
+        empty: empty.map(|one| one.name.clone()).collect(),
+        cables,
         networks: networks.unwrap_or_default(),
         saved: nm.saved().unwrap_or_default(),
+    }
+}
+
+fn safety(lock: Lock) -> &'static str {
+    match lock {
+        Lock::Open => "No password",
+        Lock::Password | Lock::Wpa3 => "Needs a password",
+        Lock::Enterprise => "Needs a username",
+        Lock::Old => "Easily broken (WEP)",
     }
 }
 
@@ -99,6 +122,16 @@ impl News {
     fn saved(&self, ssid: &str) -> Option<&Saved> {
         let ours = |one: &&Saved| one.kind == WIRELESS && one.ssid == ssid;
         self.saved.iter().find(ours)
+    }
+
+    fn profile(&self, port: &str) -> Option<String> {
+        let device = self.cables.iter().find(|one| one.name == port)?;
+        let ours = |one: &&Saved| one.kind == CABLE && one.id == device.connection;
+        self.saved.iter().find(ours).map(|one| one.uuid.clone())
+    }
+
+    fn lost(&self) -> bool {
+        self.there && self.wifi.is_none() && !self.cables.iter().any(|one| one.connected)
     }
 
     fn network(&self, ssid: &str) -> Option<&Network> {
@@ -111,10 +144,9 @@ impl News {
         let (press, words) = match (one.active, saved, one.lock) {
             (true, ..) => ("Disconnect", ""),
             (false, true, _) => ("Connect", "Saved"),
-            (false, false, Lock::Open) => ("Join", "Open"),
-            (false, false, Lock::Password | Lock::Wpa3) => ("Join", "Needs a password"),
-            (false, false, Lock::Enterprise) => ("Sign in", "Needs a username"),
-            (false, false, Lock::Old) => ("Set up", "Easily broken (WEP)"),
+            (false, false, Lock::Enterprise) => ("Sign in", safety(one.lock)),
+            (false, false, Lock::Old) => ("Set up", safety(one.lock)),
+            (false, false, _) => ("Join", safety(one.lock)),
         };
         Item {
             id: one.ssid.clone(),
@@ -138,28 +170,31 @@ impl News {
         }
     }
 
-    fn cable(&self, one: &Device) -> Item {
+    fn cable(&self, at: usize, one: &Device) -> Item {
+        let empty = self.empty.contains(&one.name);
         Item {
             id: one.name.clone(),
-            label: match one.connection.as_str() {
-                "" => one.name.clone(),
-                name => name.to_string(),
+            label: match self.cables.len() {
+                1 => t("Cable", &[]),
+                _ => t("Cable %d", &[&(at + 1)]),
             },
-            word: match one.connected {
-                true => t("Connected", &[]),
-                false => String::new(),
+            word: match (one.connected, one.connection.is_empty()) {
+                (true, _) => t("Connected", &[]),
+                (false, false) => t("Connecting", &[]),
+                (false, true) => String::new(),
             },
             help: match (one.connected, one.connection.is_empty()) {
-                (true, true) => String::new(),
-                (true, false) => one.name.clone(),
-                _ => t("Not connected", &[]),
+                _ if empty => t("No cable plugged in", &[]),
+                (false, true) => t("Not connected", &[]),
+                _ => String::new(),
             },
             figure: String::new(),
             press: match one.connected {
+                _ if empty => String::new(),
                 true => t("Disconnect", &[]),
                 false => t("Connect", &[]),
             },
-            more: there(WIFI),
+            more: !empty && there(WIFI) && (self.cables.len() == 1 || !one.connection.is_empty()),
             on: one.connected,
         }
     }
@@ -169,21 +204,38 @@ impl Panel {
     fn words(&self, news: &News) -> String {
         let words = match news {
             News { there: false, .. } => "NetworkManager isn't running",
-            News {
-                wifi: None, cables, ..
-            } if cables.is_empty() => "There's no Wi-Fi adapter",
+            _ if news.lost() => {
+                "This computer's Wi-Fi wasn't found. A cable works, and so does a phone that shares its internet by USB"
+            }
             News {
                 on: true,
                 wifi: Some(_),
                 networks,
                 ..
-            } if networks.is_empty() => "Looking for networks",
+            } if networks.is_empty() => match self.looks() {
+                true => "Looking for networks",
+                false => "No networks in range",
+            },
             _ => return String::new(),
         };
         t(words, &[])
     }
 
+    fn looks(&self) -> bool {
+        let since = self.since.get();
+        since.is_none_or(|since| since.elapsed() < LOOKING)
+    }
+
     fn show(&self, news: News) {
+        let looking = news.on && news.wifi.is_some() && news.networks.is_empty();
+        let since = self.since.get().unwrap_or_else(Instant::now);
+        self.since.set(looking.then_some(since));
+        if !self.toggle.has_css_class("critical") {
+            let busy = looking && self.looks();
+            self.toggle.status(busy.then_some(Status::Running));
+        }
+        let lost = news.lost() && there(SETTINGS);
+        self.missing.set_visible(lost);
         top::tell(&self.toggle, &self.words(&news));
         self.toggle.set(if news.on { "yes" } else { "no" });
         top::works(&self.toggle, news.wifi.is_some());
@@ -208,14 +260,15 @@ impl Panel {
             }
         }
         self.air.show(&items);
-        let looking = news.on && news.wifi.is_some() && items.is_empty();
-        let cables: Vec<Item> = news.cables.iter().map(|one| news.cable(one)).collect();
+        let cables = news.cables.iter().enumerate();
+        let cables: Vec<Item> = cables.map(|(at, one)| news.cable(at, one)).collect();
         self.cables.show(&cables);
         drop(order);
         self.news.replace(news);
         let (new, waited) = (!self.asked.replace(true), self.waiting.replace(looking));
         if new || (waited && !looking && self.toggle.has_focus()) {
-            let first = self.air.first();
+            let missing = Some(self.missing.clone()).filter(|_| lost);
+            let first = self.air.first().or(missing);
             first.unwrap_or_else(|| self.toggle.clone()).grab_focus();
         }
     }
@@ -271,10 +324,14 @@ impl Panel {
             return;
         };
         if act == Act::More {
-            details::cable(self);
+            details::cable(self, name);
             return;
         }
         let saved = news.saved.iter().find(|one| one.kind == CABLE).cloned();
+        let saved = saved.map(|saved| Saved {
+            path: "/".to_string(),
+            ..saved
+        });
         let (cables, name) = (self.cables.clone(), name.to_string());
         let word = match device.connected {
             true => t("Disconnecting", &[]),
@@ -325,6 +382,9 @@ pub fn build(shell: &Rc<Shell>) {
     });
     let hidden = Row::button(&t("Join a hidden network", &[]), "");
     page.add(&hidden);
+    let missing = Row::button(&t("See what's missing", &[]), "");
+    missing.set_visible(false);
+    page.add(&missing);
     let wired = Shell::section(&page, &t("Wired", &[]));
     let settings = shell.more(&page, "network", "nm-connection-editor");
     let check = Row::button(&t("Check the connection", &[]), "");
@@ -348,6 +408,8 @@ pub fn build(shell: &Rc<Shell>) {
             .steady(),
             toggle,
             hidden: hidden.clone(),
+            missing: missing.clone(),
+            since: Cell::new(None),
             news: RefCell::default(),
             order: RefCell::default(),
             asked: Cell::new(false),
@@ -359,6 +421,12 @@ pub fn build(shell: &Rc<Shell>) {
     hidden.on_change(move |_| {
         if let Some(panel) = weak.upgrade() {
             join::hidden(&panel);
+        }
+    });
+    let weak = shell.weak();
+    missing.on_change(move |_| {
+        if let Some(shell) = weak.upgrade() {
+            shell.leave(SETTINGS, &["open", "hardware"]);
         }
     });
     let weak = shell.weak();

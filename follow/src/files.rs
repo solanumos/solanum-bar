@@ -12,6 +12,7 @@ use solanum_common::{log, paths};
 
 use crate::widget::{News, Widget};
 
+const DCONF: &str = ".config/dconf";
 const RECORDER: &str = "wf-recorder";
 const PLACED: u32 = libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_DELETE | libc::IN_MOVED_FROM;
 const RUN: u32 = libc::IN_OPEN | libc::IN_CLOSE_NOWRITE;
@@ -80,6 +81,9 @@ impl Files {
     }
 
     fn others(&self) {
+        if let Err(error) = self.folder(&paths::home().join(DCONF)) {
+            log::warn(format_args!("the bar isn't told of the text size: {error}"));
+        }
         if let Err(error) = self.folder(&paths::cache()) {
             log::warn(format_args!("the bar isn't told of the weather: {error}"));
         }
@@ -108,6 +112,7 @@ impl Files {
             "focus" => Some(News::Changed(Widget::Focus)),
             "weather.json" => Some(News::Changed(Widget::Weather)),
             "awake" => Some(News::Changed(Widget::Awake)),
+            "access" | "user" => Some(News::Settling(Widget::Access)),
             "read" => Some(News::Changed(Widget::Notifications)),
             "recording" => {
                 self.recorder();

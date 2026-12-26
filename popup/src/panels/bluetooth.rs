@@ -23,6 +23,8 @@ const FINDABLE: &str = "Discoverable";
 const ALIAS: &str = "Alias";
 const SENDER: &str = "blueman-sendto";
 const EVERY: Duration = Duration::from_secs(5);
+const LOOK: &str = "Put the device in pairing mode first";
+const LOOKING: &str = "Looking. Put the device in pairing mode";
 const KINDS: [(&str, &str); 8] = [
     ("audio", "Headphones or speakers"),
     ("input-keyboard", "Keyboard"),
@@ -46,6 +48,7 @@ struct Panel {
     shell: Rc<Shell>,
     toggle: Row,
     items: Rc<Items>,
+    found: Rc<Items>,
     own: Vec<Row>,
     look: Row,
     visible: Row,
@@ -59,6 +62,10 @@ fn why(error: &io::Error) -> String {
         return t("Bluetooth isn't running", &[]);
     }
     let said = error.to_string();
+    if said.contains("rfkill") {
+        let words = "Bluetooth is blocked: press the wireless key, or turn off airplane mode";
+        return t(words, &[]);
+    }
     match said.split_once(": ") {
         Some((name, rest)) if name.starts_with("org.") => rest.to_string(),
         _ => said,
@@ -173,9 +180,24 @@ impl Panel {
                 self.name.set(&adapter.name);
             }
         }
-        let shown = |one: &&Device| one.paired || (looking && named(one));
-        let items: Vec<Item> = news.devices.iter().filter(shown).map(item).collect();
-        self.items.show(&items);
+        if !self.look.has_css_class("critical") {
+            let words = if looking { LOOKING } else { LOOK };
+            say(
+                &self.look,
+                looking.then_some(Status::Running),
+                &t(words, &[]),
+            );
+        }
+        let (own, others): (Vec<&Device>, Vec<&Device>) =
+            news.devices.iter().partition(|one| one.paired);
+        let others = others.into_iter().filter(|one| looking && named(one));
+        let own: Vec<Item> = own.into_iter().map(item).collect();
+        let at = self.found.chosen();
+        self.items.show(&own);
+        if let Some(row) = at.and_then(|id| self.items.row(&id)) {
+            row.grab_focus();
+        }
+        self.found.show(&others.map(item).collect::<Vec<_>>());
         self.news.replace(news);
         if !self.asked.replace(true) {
             let other = if on { &self.look } else { &self.toggle };
@@ -198,7 +220,8 @@ impl Panel {
             self.open(&bus, &device);
             return;
         }
-        if self.items.busy(path) {
+        let both = [self.items.clone(), self.found.clone()];
+        if both.iter().any(|items| items.busy(path)) {
             return;
         }
         let busy = match (device.connected, device.paired) {
@@ -206,8 +229,10 @@ impl Panel {
             (false, true) => t("Connecting", &[]),
             (false, false) => t("Pairing: a code may be asked for", &[]),
         };
-        self.items.say(path, Status::Running, &busy);
-        let (items, path) = (self.items.clone(), path.to_string());
+        for items in &both {
+            items.say(path, Status::Running, &busy);
+        }
+        let path = path.to_string();
         later(
             move || {
                 let bluez = Bluez::new(&bus);
@@ -221,9 +246,13 @@ impl Panel {
                 };
                 done.map_err(|error| refused(&device.name, &error))
             },
-            move |done| match done {
-                Ok(()) => items.hush(&path),
-                Err(why) => items.say(&path, Status::Fail, &why),
+            move |done| {
+                for items in &both {
+                    match &done {
+                        Ok(()) => items.hush(&path),
+                        Err(why) => items.say(&path, Status::Fail, why),
+                    }
+                }
             },
         );
     }
@@ -335,13 +364,14 @@ pub fn build(shell: &Rc<Shell>) {
     let page = frame.page("bluetooth", &title, "");
     let above = Shell::section(&page, "");
     let words = [
-        "Put the device in pairing mode first",
+        LOOK,
         "Phones and computers find this one for 3 minutes",
         "What others see",
     ];
     let words = words.map(|words| t(words, &[]));
     let look = Row::toggle(&t("Look for new devices", &[]), false).help(&words[0]);
     page.add(&look);
+    let new = Shell::section(&page, &t("Found", &[]));
     page.heading(&t("This computer", &[]));
     let visible = Row::toggle(&t("Visible to others", &[]), false).help(&words[1]);
     let name = Row::text(&t("Name", &[]), "").help(&words[2]);
@@ -349,15 +379,19 @@ pub fn build(shell: &Rc<Shell>) {
     page.add(&name);
     shell.more(&page, "bluetooth", "blueman-manager");
     let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Panel>| {
-        let pressed = weak.clone();
-        Panel {
-            shell: shell.clone(),
-            items: Items::new(&frame, &page, &above, move |path, act| {
+        let items = |above: &Row| {
+            let pressed = weak.clone();
+            let press = move |path: &str, act| {
                 if let Some(panel) = pressed.upgrade() {
                     panel.press(path, act);
                 }
-            })
-            .steady(),
+            };
+            Items::new(&frame, &page, above, press).steady()
+        };
+        Panel {
+            shell: shell.clone(),
+            items: items(&above),
+            found: items(&new),
             toggle: toggle.clone(),
             own: vec![look.clone(), visible.clone(), name.clone()],
             look: look.clone(),

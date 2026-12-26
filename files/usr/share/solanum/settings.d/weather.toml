@@ -8,7 +8,7 @@ keywords = ["forecast", "temperature", "rain", "open-meteo"]
 kind = "toggle"
 conf = "bar/weather.conf"
 key = "weather"
-live = ["exec systemctl --user restart solanum-weather.service"]
+live = ["exec systemctl --user reset-failed solanum-weather.service || true && systemctl --user restart solanum-weather.service"]
 
 [[row]]
 name = "bar.weather-units"
@@ -20,7 +20,7 @@ keywords = ["forecast", "celsius", "fahrenheit", "degrees"]
 kind = "choice"
 conf = "bar/weather.conf"
 key = "units"
-live = ["exec systemctl --user restart solanum-weather.service"]
+live = ["exec systemctl --user reset-failed solanum-weather.service || true && systemctl --user restart solanum-weather.service"]
 
 [[row.choice]]
 value = "celsius"

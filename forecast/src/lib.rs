@@ -1,3 +1,4 @@
+mod place;
 mod sky;
 mod time;
 
@@ -9,6 +10,7 @@ use solanum_common::config::Conf;
 use solanum_common::words::t;
 use solanum_common::{fs, log, paths};
 
+pub use place::{Place, here};
 pub use sky::word;
 pub use time::{clock, day, half, now, told};
 

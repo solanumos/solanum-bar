@@ -9,6 +9,10 @@
   background-image: none;
 }
 
+window#waybar.large * {
+  font-size: {{ display-size-large_pt }}pt;
+}
+
 window#waybar {
   background-color: {{ raise }};
   color: {{ fg }};
@@ -60,6 +64,7 @@ tooltip label {
 }
 
 #workspaces button:hover {
+  color: {{ fg }};
   background-color: {{ dim }};
 }
 
@@ -76,6 +81,17 @@ tooltip label {
 #mode {
   color: {{ bg }};
   background-color: {{ fg }};
+}
+
+#mpris.paused,
+#network.disconnected,
+#network.disabled,
+#bluetooth.off,
+#bluetooth.disabled,
+#pulseaudio.muted,
+#idle_inhibitor.deactivated,
+#custom-accessibility.off {
+  color: {{ fg-2 }};
 }
 
 #clock:hover,
@@ -102,11 +118,8 @@ tooltip label {
 #custom-vpn:hover,
 #custom-phone:hover,
 #custom-accessibility:hover {
+  color: {{ fg }};
   background-color: {{ dim }};
-}
-
-#mpris.paused {
-  color: {{ fg-2 }};
 }
 
 #tray > .needs-attention {
@@ -139,16 +152,6 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
-#network.disconnected,
-#network.disabled,
-#bluetooth.off,
-#bluetooth.disabled,
-#pulseaudio.muted,
-#idle_inhibitor.deactivated,
-#custom-accessibility.off {
-  color: {{ fg-2 }};
-}
-
 #battery.critical:not(.charging):not(.plugged) {
   color: {{ bg }};
   background-color: {{ fg }};
@@ -169,6 +172,11 @@ menuitem:disabled {
   background-color: {{ fg }};
 }
 
+#mode,
+#privacy {
+  margin-left: 4px;
+}
+
 window#waybar.left .modules-left > widget > *,
 window#waybar.left .modules-center > widget > *,
 window#waybar.left .modules-right > widget > *,
@@ -180,8 +188,18 @@ window#waybar.left #load {
   padding: 0;
 }
 
+window#waybar.left #mode,
+window#waybar.left #privacy {
+  margin: 4px 0 0;
+}
+
+window#waybar.left #workspaces {
+  padding: 0;
+}
+
 window#waybar.left #workspaces button {
-  padding: 4px;
+  min-height: 16px;
+  padding: 8px 4px;
 }
 
 #taskbar button {
@@ -191,6 +209,7 @@ window#waybar.left #workspaces button {
 }
 
 #taskbar button:hover {
+  color: {{ fg }};
   background-color: {{ dim }};
 }
 

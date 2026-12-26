@@ -10,7 +10,9 @@ use solanum_common::status::Status;
 use solanum_common::words::t;
 
 use crate::find::{classed, say, typed};
+use crate::top;
 
+const LETTER: i32 = 4;
 const SOONER: f64 = 0.75;
 const AIMING: Duration = Duration::from_millis(600);
 
@@ -49,6 +51,7 @@ pub struct Items {
     press: Press,
     moved: Moved,
     shown: Cell<bool>,
+    wide: Cell<bool>,
 }
 
 fn just_marked(row: &Row) -> Rc<Cell<bool>> {
@@ -178,11 +181,17 @@ impl Items {
             press: Rc::new(press),
             moved: Moved::default(),
             shown: Cell::new(false),
+            wide: Cell::new(false),
         })
     }
 
     pub fn steady(self: Rc<Self>) -> Rc<Items> {
         hold(&self.above, &self.moved);
+        self
+    }
+
+    pub fn wide(self: Rc<Self>) -> Rc<Items> {
+        self.wide.set(true);
         self
     }
 
@@ -202,6 +211,10 @@ impl Items {
         }
         if !item.figure.is_empty() {
             over(&row);
+        }
+        if self.wide.get() {
+            row.add_css_class("letter");
+            top::below(&row, LETTER);
         }
         let item = item.clone();
         self.draw(&item, &row);
@@ -246,6 +259,18 @@ impl Items {
     pub fn first(&self) -> Option<Row> {
         let entries = self.entries.borrow();
         entries.first().map(|entry| entry.row.clone())
+    }
+
+    pub fn row(&self, id: &str) -> Option<Row> {
+        let entries = self.entries.borrow();
+        let entry = entries.iter().find(|entry| entry.item.id == id);
+        entry.map(|entry| entry.row.clone())
+    }
+
+    pub fn chosen(&self) -> Option<String> {
+        let entries = self.entries.borrow();
+        let entry = entries.iter().find(|entry| entry.row.is_focus());
+        entry.map(|entry| entry.item.id.clone())
     }
 
     fn forgive(&self, all: &[Entry], items: &[Item]) {

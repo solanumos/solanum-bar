@@ -1,3 +1,4 @@
+use std::net::Ipv4Addr;
 use std::rc::Rc;
 
 use serde_json::Value;
@@ -6,17 +7,20 @@ use solanum_common::look::{self, Page, Row};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
-use super::{Panel, WIFI, join};
+use super::{Panel, WIFI, join, safety};
 use crate::code;
 use crate::feed::later;
 use crate::find::say;
+use crate::items::Act;
 use crate::shell::{Shell, there};
-use crate::tool::{json, keep, words};
+use crate::tool::{json, json_within, keep, run, words};
 
 const TRUST: &str = "solanum-trust";
+const CHECKING: u64 = 30;
 const METERED: &str = "On a metered network the automatic updates wait";
 const PRIVATE: &str = "Fixed and changing hide the Wi-Fi card's own address from the network";
-const ADDRESS: &str = "Such as 192.168.1.50/24 192.168.1.1, or nothing for the network's own";
+const ADDRESS: &str = "Such as 192.168.1.50/24. Empty takes the network's own";
+const ROUTER: &str = "Such as 192.168.1.1";
 const NAMES: &str = "Such as 9.9.9.9, 1.1.1.1, or nothing for the network's own";
 const DOMAINS: &str = "Short names are looked up inside these";
 const PRIORITY: &str = "With several in range, the highest is joined";
@@ -41,7 +45,7 @@ pub fn open(panel: &Rc<Panel>, ssid: &str) {
     let saved = news.saved(ssid).cloned();
     let (_, page) = panel.shell.view("details", ssid);
     if let Some(saved) = saved.filter(|_| there(WIFI)) {
-        read(panel, &page, &saved.uuid);
+        read(panel, &page, &saved.uuid, None);
         return;
     }
     if let Some(network) = news.network(ssid) {
@@ -50,21 +54,36 @@ pub fn open(panel: &Rc<Panel>, ssid: &str) {
             &t("Signal", &[]),
             &format!("{}%", network.strength),
         ));
-        page.add(&Row::note(&item.help, ""));
+        let safety = t(safety(network.lock), &[]);
+        page.add(&Row::note(&t("Security", &[]), &safety));
+        let (weak, ssid) = (Rc::downgrade(panel), ssid.to_string());
+        page.add(&Row::button(&item.press, "").on_change(move |_| {
+            if let Some(panel) = weak.upgrade() {
+                panel.shell.back();
+                panel.press(&ssid, Act::First);
+            }
+        }));
     }
 }
 
-pub fn cable(panel: &Rc<Panel>) {
+pub fn cable(panel: &Rc<Panel>, port: &str) {
+    let id = panel.news.borrow().profile(port);
     let (_, page) = panel.shell.view("details", &t("The cable", &[]));
-    read(panel, &page, "cable");
+    read(panel, &page, id.as_deref().unwrap_or("cable"), Some(port));
 }
 
-fn read(panel: &Rc<Panel>, page: &Page, id: &str) {
+fn read(panel: &Rc<Panel>, page: &Page, id: &str, port: Option<&str>) {
     let (panel, page, id) = (panel.clone(), page.clone(), id.to_string());
+    let port = port.map(str::to_string);
     later(
         move || json(WIFI, &["details", &id, "--json"]),
         move |found| match found {
-            Ok(about) => show(&panel, &page, &about),
+            Ok(about) => {
+                show(&panel, &page, &about);
+                if let Some(port) = port {
+                    page.add(&Row::note(&t("Port", &[]), &port));
+                }
+            }
             Err(why) => page.add(&Row::note(&why, "")),
         },
     );
@@ -87,6 +106,70 @@ fn setting(page: &Page, id: &str, key: &'static str, row: Row, help: &'static st
         }
     });
     page.add(&row);
+}
+
+fn place(page: &Page, id: &str, about: &Value) {
+    let address = Row::text(&t("Address", &[]), &text(&about["address"])).help(&t(ADDRESS, &[]));
+    let router = Row::text(&t("Router", &[]), &text(&about["router"])).help(&t(ROUTER, &[]));
+    for row in [&address, &router] {
+        page.add(row);
+        let [own, first, second] = [row, &address, &router].map(|row| row.downgrade());
+        let id = id.to_string();
+        row.clone().on_change(move |_| {
+            let rows = (own.upgrade(), first.upgrade(), second.upgrade());
+            if let (Some(own), Some(address), Some(router)) = rows {
+                move_to(&id, &own, address, router);
+            }
+        });
+    }
+}
+
+fn elsewhere(place: &str, router: &str) -> bool {
+    let Some((address, prefix)) = place.split_once('/') else {
+        return false;
+    };
+    let (Ok(address), Ok(router)) = (address.parse::<Ipv4Addr>(), router.parse::<Ipv4Addr>())
+    else {
+        return false;
+    };
+    let Ok(prefix @ 1..=32) = prefix.parse::<u32>() else {
+        return false;
+    };
+    (u32::from(address) ^ u32::from(router)) >> (32 - prefix) != 0
+}
+
+fn move_to(id: &str, row: &Row, address: Row, router: Row) {
+    let [place, way] = [&address, &router].map(|row| row.value().trim().to_string());
+    if place.is_empty() && !way.is_empty() && *row == router {
+        let first = t("Give the address first", &[]);
+        say(row, Some(Status::Fail), &first);
+        return;
+    }
+    if place.is_empty() {
+        router.set("");
+    }
+    if *row == address && elsewhere(&place, &way) {
+        say(&address, None, &t(ADDRESS, &[]));
+        let both = t("Give the router of this network too", &[]);
+        say(&router, Some(Status::Fail), &both);
+        return;
+    }
+    let args = match (place.as_str(), way.as_str()) {
+        ("", _) => words(&["set", id, "address", "auto"]),
+        (place, "") => words(&["set", id, "address", place]),
+        (place, way) => words(&["set", id, "address", place, way]),
+    };
+    let row = row.clone();
+    later(
+        move || run(WIFI, &args, None),
+        move |done| match done {
+            Ok(()) => {
+                say(&address, None, &t(ADDRESS, &[]));
+                say(&router, None, &t(ROUTER, &[]));
+            }
+            Err(why) => say(&row, Some(Status::Fail), &why),
+        },
+    );
 }
 
 fn show(panel: &Rc<Panel>, page: &Page, about: &Value) {
@@ -122,9 +205,7 @@ fn show(panel: &Rc<Panel>, page: &Page, about: &Value) {
         let row = Row::text(&t("Priority", &[]), &number);
         setting(page, &id, "priority", row, PRIORITY, "0");
     }
-    let address = [text(&about["address"]), text(&about["router"])].join(" ");
-    let row = Row::text(&t("Address", &[]), address.trim());
-    setting(page, &id, "address", row, ADDRESS, "auto");
+    place(page, &id, about);
     let row = Row::text(&t("DNS servers", &[]), &texts(&about["dns"]));
     setting(page, &id, "dns", row, NAMES, "auto");
     let row = Row::text(&t("Search domains", &[]), &texts(&about["search"]));
@@ -216,7 +297,7 @@ fn forget(panel: &Rc<Panel>, page: &Page, id: &str, name: &str) {
             }
             let args = words(&["forget", &id]);
             later(
-                move || crate::tool::run(WIFI, &args, None),
+                move || run(WIFI, &args, None),
                 move |done| match done {
                     Ok(()) => {
                         shell.back();
@@ -255,7 +336,7 @@ pub fn check(shell: &Rc<Shell>) {
     busy.status(Some(Status::Running));
     page.add(&busy);
     later(
-        || json(WIFI, &["check", "--json"]),
+        || json_within(CHECKING, WIFI, &["check", "--json"]),
         move |found| {
             page.remove(&busy);
             let found = match found {

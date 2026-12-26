@@ -1,6 +1,8 @@
 use std::cell::{Cell, RefCell};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Page, Row};
@@ -18,6 +20,8 @@ const KEYS: &[&str] = &["-c", "leds", "-d", "*::kbd_backlight"];
 const NIGHT: &str = "display.night";
 const ASKING: u64 = 5;
 const EVERY: Duration = Duration::from_secs(1);
+const SELDOM: Duration = Duration::from_secs(10);
+const CLASSES: &str = "/sys/class";
 const STEP: f64 = 5.0;
 const LEVELS: u64 = 4;
 const QUARTERS: [u64; 5] = [0, 25, 50, 75, 100];
@@ -31,7 +35,13 @@ struct Light {
 struct News {
     screen: Option<Light>,
     keys: Option<Light>,
-    night: Option<bool>,
+    night: Option<Option<bool>>,
+}
+
+#[derive(Default)]
+struct Source {
+    file: Option<(PathBuf, u64)>,
+    asked: Option<Instant>,
 }
 
 struct Panel {
@@ -43,16 +53,37 @@ struct Panel {
     asked: Cell<bool>,
 }
 
-fn light(device: &[&str]) -> Option<Light> {
+fn found(device: &[&str]) -> Option<(Light, PathBuf)> {
     let args = [&["-m"], device].concat();
     let output = Limit::secs(ASKING).capture(PROGRAM, &args).ok()?;
     let text = output.text();
     let fields: Vec<&str> = text.lines().next()?.split(',').collect();
-    let [_, _, now, _, most] = fields.as_slice() else {
+    let [name, class, now, _, most] = fields.as_slice() else {
         return None;
     };
     let (now, most) = (now.parse().ok()?, most.parse().ok()?);
-    (output.ok() && most > 0).then_some(Light { now, most })
+    let file = Path::new(CLASSES).join(class).join(name).join("brightness");
+    (output.ok() && most > 0).then_some((Light { now, most }, file))
+}
+
+impl Source {
+    fn read(&mut self, device: &[&str]) -> Option<Light> {
+        if let Some((file, most)) = &self.file {
+            let text = fs::read_to_string(file).ok();
+            if let Some(now) = text.and_then(|text| text.trim().parse().ok()) {
+                return Some(Light { now, most: *most });
+            }
+        }
+        if self.file.is_none() && self.asked.is_some_and(|at| at.elapsed() < SELDOM) {
+            return None;
+        }
+        self.asked = Some(Instant::now());
+        let found = found(device);
+        self.file = found
+            .as_ref()
+            .map(|(light, file)| (file.clone(), light.most));
+        found.map(|(light, _)| light)
+    }
 }
 
 impl Light {
@@ -154,9 +185,11 @@ impl Panel {
             _ => String::new(),
         };
         top::tell(&self.title, &nothing);
-        self.night.set_visible(news.night.is_some());
-        if let Some(on) = news.night {
-            self.night.set(if on { "yes" } else { "no" });
+        if let Some(night) = news.night {
+            self.night.set_visible(night.is_some());
+            if let Some(on) = night {
+                self.night.set(if on { "yes" } else { "no" });
+            }
         }
         let first = self.screen.borrow();
         if let Some(level) = first.as_ref().filter(|_| !self.asked.replace(true)) {
@@ -192,11 +225,17 @@ pub fn build(shell: &Rc<Shell>) {
     shell.feed(
         |teller| {
             let settings = there(SETTINGS);
+            let (mut screen, mut keys) = (Source::default(), Source::default());
+            let mut asked: Option<Instant> = None;
             loop {
+                let due = asked.is_none_or(|at| at.elapsed() >= SELDOM);
+                if due {
+                    asked = Some(Instant::now());
+                }
                 let news = News {
-                    screen: light(SCREEN),
-                    keys: light(KEYS),
-                    night: settings.then(night).flatten(),
+                    screen: screen.read(SCREEN),
+                    keys: keys.read(KEYS),
+                    night: due.then(|| settings.then(night).flatten()),
                 };
                 if !teller.tell(news) {
                     return;

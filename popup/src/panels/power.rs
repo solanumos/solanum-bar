@@ -8,10 +8,10 @@ use solanum_common::bus::upower::{Battery, Charge, History, Sample, Upower};
 use solanum_common::config::Conf;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{self, Frame, Page, Row, gtk};
-use solanum_common::paths;
 use solanum_common::run::Limit;
 use solanum_common::status::Status;
 use solanum_common::words::t;
+use solanum_common::{lock, paths};
 
 use crate::feed::{follow, later};
 use crate::find::{say, typed, usual};
@@ -153,8 +153,8 @@ fn health(battery: &Battery) -> Option<String> {
     let health = format!("{}%", health.round());
     let cycles = battery.cycles.filter(|cycles| *cycles > 0);
     Some(match cycles {
-        Some(cycles) => t("%d full charges, %s", &[&cycles, &health]),
-        None => health,
+        Some(cycles) => t("%s of new, %d full charges", &[&health, &cycles]),
+        None => t("%s of new", &[&health]),
     })
 }
 
@@ -372,6 +372,13 @@ fn acts(shell: &Rc<Shell>, page: &Page) {
             let Some(shell) = weak.upgrade() else {
                 return;
             };
+            let held = matches!(label, "Sleep" | "Restart" | "Shut down");
+            if held && lock::holder().is_some() {
+                let words = "Something is being installed, updated or restored. %s once it's done.";
+                let words = t(words, &[&t(label, &[])]);
+                look::choose(&shell.window, &words, &[], |_| {});
+                return;
+            }
             if !sure {
                 shell.leave(program, args);
                 return;

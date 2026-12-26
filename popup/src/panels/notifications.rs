@@ -14,7 +14,7 @@ use solanum_common::{fs, log, paths};
 
 use crate::feed::{follow, later};
 use crate::items::{Item, Items};
-use crate::shell::Shell;
+use crate::shell::{SETTINGS, Shell};
 use crate::top;
 
 const DUNSTCTL: &str = "dunstctl";
@@ -136,6 +136,7 @@ fn ago(at: SystemTime) -> String {
         0 => t("just now", &[]),
         1..60 => t("%d min ago", &[&minutes]),
         60..1440 => t("%d h ago", &[&(minutes / 60)]),
+        1440..2880 => t("1 day ago", &[]),
         _ => t("%d days ago", &[&(minutes / 1440)]),
     }
 }
@@ -212,7 +213,7 @@ pub fn build(shell: &Rc<Shell>) {
         later(move || command(&["rule", QUIET, word]), |_| {});
     });
     page.add(&disturb);
-    let items = Items::new(&frame, &page, &disturb, |id, _| dismiss(id));
+    let items = Items::new(&frame, &page, &disturb, |id, _| dismiss(id)).wide();
     let clear = Row::button(&t("Clear them all", &[]), "");
     let clear = clear.on_change(|_| {
         later(
@@ -230,6 +231,7 @@ pub fn build(shell: &Rc<Shell>) {
     page.heading("");
     page.add(&clear);
     page.add(&last);
+    shell.more(&page, "notifications", SETTINGS);
     let seen = Rc::new(Cell::new(None));
     let read_until = seen.clone();
     shell.at_the_end(move || {

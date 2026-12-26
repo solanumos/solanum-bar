@@ -188,3 +188,7 @@ window.popup label.time {
 window.popup list.rows > row button:disabled {
   box-shadow: none;
 }
+
+window.popup list.rows > row.letter box.control {
+  margin: -4px 0;
+}

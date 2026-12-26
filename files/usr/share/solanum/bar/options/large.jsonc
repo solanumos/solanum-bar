@@ -1,4 +1,12 @@
 {
+  "name": "large",
   "height": 40,
-  "width": 72
+  "width": 104,
+  "sway/window": {
+    "max-length": 24
+  },
+  "mpris": {
+    "dynamic-len": 12,
+    "max-length": 19
+  }
 }

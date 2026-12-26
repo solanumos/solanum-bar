@@ -23,7 +23,11 @@ pub fn said(output: &solanum_common::run::Output, program: &str) -> String {
 }
 
 pub fn json(program: &str, args: &[&str]) -> Result<Value, String> {
-    let output = Limit::secs(ASKING)
+    json_within(ASKING, program, args)
+}
+
+pub fn json_within(seconds: u64, program: &str, args: &[&str]) -> Result<Value, String> {
+    let output = Limit::secs(seconds)
         .capture(program, args)
         .map_err(|error| t("%s didn't start: %s", &[&program, &error]))?;
     match serde_json::from_slice(&output.stdout) {

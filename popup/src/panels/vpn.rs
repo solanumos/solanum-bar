@@ -68,6 +68,7 @@ fn item(one: &One) -> Item {
         label: one.name.clone(),
         word: match one.state.as_str() {
             "on" => t("Connected", &[]),
+            "connecting" => t("Connecting", &[]),
             _ => String::new(),
         },
         help: match one.auto {
@@ -95,7 +96,7 @@ impl Panel {
         top::tell(&self.title, &help);
         self.add.set_sensitive(news.is_ok());
         let items: Vec<Item> = found.iter().map(item).collect();
-        for item in items.iter().filter(|item| !item.word.is_empty()) {
+        for item in items.iter().filter(|item| item.on) {
             if self.items.busy(&item.id) {
                 self.items.hush(&item.id);
             }
@@ -189,7 +190,10 @@ fn add(shell: &Rc<Shell>) {
         later(
             move || run(VPN, &args, Some(String::new())),
             move |done| {
-                let added = t("Added. Connect it from the bar's VPN panel", &[]);
+                let added = t(
+                    "Added. To connect it, open the menu, then Panels, then VPN",
+                    &[],
+                );
                 files::tell(shell, &t("VPN", &[]), done.map(|()| added));
             },
         );

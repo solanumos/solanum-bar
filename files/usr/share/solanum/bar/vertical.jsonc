@@ -3,11 +3,15 @@
   "position": "left",
   "height": 0,
   "modules-left": ["custom/search", "sway/workspaces", "sway/mode"],
-  "modules-center": ["mpris", "clock", "custom/focus"],
-  "modules-right": ["custom/recording", "privacy", "custom/awake", "group/load", "custom/vpn", "bluetooth", "custom/phone", "custom/notifications", "custom/weather", "sway/language", "custom/accessibility", "tray", "network", "pulseaudio", "battery", "custom/power"],
+  "modules-center": ["clock"],
+  "modules-right": ["mpris", "custom/focus", "custom/recording", "privacy", "custom/awake", "group/load", "custom/vpn", "bluetooth", "custom/phone", "custom/notifications", "custom/weather", "sway/language", "custom/accessibility", "tray", "network", "pulseaudio", "battery", "custom/power"],
   "mpris": {
     "format": "PLAYS",
     "format-paused": "PAUSED"
+  },
+  "custom/recording": {
+    "format": "{alt}",
+    "justify": "center"
   },
   "custom/focus": {
     "format": "{alt}",

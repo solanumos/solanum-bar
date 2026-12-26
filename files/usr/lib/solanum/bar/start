@@ -3,7 +3,52 @@ set -euo pipefail
 
 config="$(/usr/lib/solanum/config bar "${1:-config}.jsonc")"
 style="$(/usr/lib/solanum/config bar style.css)"
-until /usr/lib/solanum/bar/follow $$; do
-  sleep 5
-done &
+
+theirs() {
+  [[ $1 == "$HOME/.config/"* && $(readlink -f -- "$1") != /usr/share/* ]]
+}
+
+follow() {
+  until /usr/lib/solanum/bar/follow "$1" || ! kill -0 "$1" 2>/dev/null; do
+    sleep 5
+  done &
+}
+
+fall_back() {
+  local why files=() each status=0
+  why="$(timeout 5 waybar -c "$config" -s "$style" 2>&1 | sed -n 's/^.*\[error\] //p' | tail -n 1)" || true
+  if theirs "$config"; then
+    files+=("~${config#"$HOME"}")
+    config=/usr/share/solanum/bar/config.jsonc
+  fi
+  if theirs "$style"; then
+    files+=("~${style#"$HOME"}")
+    for each in /usr/share/solanum/theme/bar "$HOME/.local/state/solanum/theme/bar"; do
+      [[ ! -f $each/style.css ]] || style="$each/style.css"
+    done
+  fi
+  waybar -c "$config" -s "$style" &
+  bar=$!
+  sleep 3
+  if ! kill -0 "$bar" 2>/dev/null; then
+    wait "$bar" || status=$?
+    exit "$status"
+  fi
+  notify-send -a Bar -- "The bar couldn't use your own files" "$(printf '%s\n' "${files[@]}" ${why:+"$why"} "It runs with Solanum's for now. Mend the file, then log in again.")" || true
+  follow "$bar"
+  wait "$bar" || status=$?
+  exit "$status"
+}
+
+/usr/lib/solanum/bar/focus resume || true
+if theirs "$config" || theirs "$style"; then
+  status=0
+  waybar -c "$config" -s "$style" &
+  bar=$!
+  follow "$bar"
+  wait "$bar" || status=$?
+  ((status > 0 && status < 128 && SECONDS < 10)) || exit "$status"
+  fall_back
+fi
+follow $$
 exec waybar -c "$config" -s "$style"

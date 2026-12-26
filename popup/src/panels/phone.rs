@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use solanum_common::look::gtk::prelude::*;
-use solanum_common::look::{self, Page, Row};
+use solanum_common::look::{self, Page, Row, gtk};
 use solanum_common::status::Status;
 use solanum_common::words::t;
 
@@ -35,6 +35,7 @@ struct One {
 
 #[derive(Default)]
 struct News {
+    failed: Option<String>,
     installed: bool,
     running: bool,
     phones: Vec<One>,
@@ -46,6 +47,7 @@ struct Panel {
     title: Row,
     get: Row,
     trust: Row,
+    stands: RefCell<Row>,
     items: Rc<Items>,
     phones: RefCell<Vec<One>>,
     woken: Cell<bool>,
@@ -69,17 +71,24 @@ fn one(value: &Value) -> One {
 }
 
 fn read() -> News {
-    let Some(found) = there(PHONE)
-        .then(|| json(PHONE, &["--json"]).ok())
-        .flatten()
-    else {
+    if !there(PHONE) {
         return News::default();
+    }
+    let found = match json(PHONE, &["--json"]) {
+        Ok(found) => found,
+        Err(why) => {
+            return News {
+                failed: Some(why),
+                ..News::default()
+            };
+        }
     };
     let network = there(TRUST)
         .then(|| json(TRUST, &["--json"]).ok())
         .flatten();
     let away = network.filter(|network| network["trusted"] != true && network["trustable"] == true);
     News {
+        failed: None,
         installed: found["installed"] == true,
         running: found["running"] == true,
         phones: found["phones"]
@@ -146,6 +155,9 @@ impl One {
 
 impl Panel {
     fn words(&self, news: &News) -> String {
+        if let Some(why) = &news.failed {
+            return why.clone();
+        }
         let words = match news {
             News {
                 installed: false, ..
@@ -164,7 +176,8 @@ impl Panel {
 
     fn show(&self, news: News) {
         top::tell(&self.title, &self.words(&news));
-        self.get.set_visible(!news.installed && there(STORE));
+        let missing = !news.installed && news.failed.is_none();
+        self.get.set_visible(missing && there(STORE));
         if news.installed && !news.running && !self.woken.replace(true) {
             later(|| run(PHONE, &words(&["wake"]), None), |_| {});
         }
@@ -177,8 +190,25 @@ impl Panel {
         let items: Vec<Item> = news.phones.iter().map(One::item).collect();
         self.items.show(&items);
         self.phones.replace(news.phones);
-        if let Some(first) = self.items.first().filter(|_| !self.asked.replace(true)) {
-            first.grab_focus();
+        match self.items.first() {
+            Some(first) if !self.asked.replace(true) => {
+                first.grab_focus();
+            }
+            None if !self.asked.get() => self.start(),
+            _ => {}
+        }
+    }
+
+    fn start(&self) {
+        let before = self.stands.borrow().clone();
+        let focus = gtk::prelude::RootExt::focus(&self.shell.window);
+        if focus.is_some_and(|focus| focus != before) {
+            return;
+        }
+        let mut offers = [&self.get, &self.trust].into_iter();
+        if let Some(row) = offers.find(|row| row.get_visible()) {
+            row.grab_focus();
+            self.stands.replace(row.clone());
         }
     }
 
@@ -301,7 +331,7 @@ pub fn build(shell: &Rc<Shell>) {
     });
     trust.set_visible(false);
     page.add(&trust);
-    shell.more(&page, "phone", "kdeconnect-app");
+    let settings = shell.more(&page, "phone", "kdeconnect-app");
     let panel = Rc::new_cyclic(|weak: &std::rc::Weak<Panel>| {
         let pressed = weak.clone();
         Panel {
@@ -315,6 +345,7 @@ pub fn build(shell: &Rc<Shell>) {
             title,
             get,
             trust,
+            stands: RefCell::new(settings),
             phones: RefCell::default(),
             woken: Cell::new(false),
             asked: Cell::new(false),

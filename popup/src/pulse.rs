@@ -12,6 +12,7 @@ use solanum_common::words::t;
 use crate::feed::Teller;
 
 pub const PROGRAM: &str = "pactl";
+const CLIENT: &str = " on client ";
 const ASKING: u64 = 5;
 const MOST: usize = 8 << 20;
 const SETTLE: Duration = Duration::from_millis(60);
@@ -224,6 +225,7 @@ fn news() -> Receiver<()> {
     let mut command = Command::new(PROGRAM);
     command
         .arg("subscribe")
+        .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -238,7 +240,8 @@ fn news() -> Receiver<()> {
     };
     thread::spawn(move || {
         if let Some(lines) = child.stdout.take() {
-            for _ in BufReader::new(lines).lines().map_while(Result::ok) {
+            let lines = BufReader::new(lines).lines().map_while(Result::ok);
+            for _ in lines.filter(|line| !line.contains(CLIENT)) {
                 if send.send(()).is_err() {
                     break;
                 }

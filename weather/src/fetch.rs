@@ -1,12 +1,10 @@
 use std::time::Duration;
 
-use bar_forecast::{Day, Units, Weather, now, summary};
+use bar_forecast::{Day, Place, Units, Weather, now, summary};
 use serde::Deserialize;
 use solanum_common::words::t;
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
-
-use crate::place::Place;
 
 const API: &str = "https://api.open-meteo.com/v1/forecast";
 const NOW: &str =

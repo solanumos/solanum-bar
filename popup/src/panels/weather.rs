@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use bar_forecast::{Day, Weather, day, on, round, word};
+use bar_forecast::{Day, Weather, day, here, on, round, word};
 use solanum_common::look::gtk;
 use solanum_common::look::gtk::prelude::*;
 use solanum_common::look::{Page, Row};
@@ -119,13 +119,13 @@ pub fn build(shell: &Rc<Shell>) {
     match &weather {
         Some(weather) => frame.top().append(&now(shell, weather)),
         None => {
-            let why = if on() {
-                "No fresh weather yet"
-            } else {
-                "The weather is off"
+            let why = match on().then(here) {
+                None => t("The weather is off", &[]),
+                Some(Err(why)) => why,
+                Some(Ok(_)) => t("No fresh weather yet", &[]),
             };
             let title = top::title(&frame, &words);
-            top::tell(&title, &t(why, &[]));
+            top::tell(&title, &why);
         }
     }
     let page = frame.page("weather", &words, "");
@@ -135,8 +135,9 @@ pub fn build(shell: &Rc<Shell>) {
     let weak = shell.weak();
     let more = match on() {
         true => {
-            let row = Row::button(&t("Place and units", &[]), "");
-            row.beside("Open-Meteo");
+            page.heading("");
+            let row = Row::button(&t("Settings", &[]), "");
+            row.beside(&t("From Open-Meteo", &[]));
             row
         }
         false => Row::button(&t("Turn it on in Settings", &[]), ""),
